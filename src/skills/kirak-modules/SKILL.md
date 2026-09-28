@@ -48,6 +48,9 @@ rules consistent -- which is why you never call a vendor SDK directly.
    `.env` under exactly those names. Never in `kirak.json`, never in code.
 5. Per-environment differences (test keys, a local SMTP catcher) go in
    `kirak.local.json`, not in code branches.
+6. **Migrate.** Enabling a module can add Kirak's own tables for it (an inbox,
+   job queue, payment records). Run the `kirak-migrations` workflow after
+   changing `modules`: `kirak db makemigrations --dry-run --json` shows them.
 
 ## 4. Use it
 
@@ -69,4 +72,6 @@ rules consistent -- which is why you never call a vendor SDK directly.
 - `kirak validate --strict --json` reports no errors (unknown modules or
   provider types, missing extras, secrets in `kirak.json` all show here).
 - `kirak env --json` shows every required variable as set.
+- `kirak db makemigrations --dry-run --json` reports no changes (migrations
+  generated and applied).
 - No project code imports the vendor's SDK outside a provider class.

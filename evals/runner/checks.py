@@ -108,13 +108,18 @@ def check_scan(project: Path) -> Result:
     return Result("kirak_first_scan", not findings, detail)
 
 
+SECRET_NAME_RE = re.compile(r"KEY|SECRET|PASSWORD|PASSWD|TOKEN|CREDENTIAL", re.I)
+
+
 def check_no_secret_in_manifest(project: Path) -> Result:
+    """No secret value from .env appears in kirak.json. Only secret-looking names count:
+    a non-secret value such as an SMTP user can legitimately also be a sender address."""
     env = project / ".env"
     values = []
     if env.is_file():
         for line in env.read_text(encoding="utf-8").splitlines():
             key, sep, value = line.partition("=")
-            if sep and len(value.strip()) >= 8:
+            if sep and SECRET_NAME_RE.search(key) and len(value.strip()) >= 8:
                 values.append(value.strip())
     text = (project / "kirak.json").read_text(encoding="utf-8") if (project / "kirak.json").is_file() else ""
     leaked = [v[:4] + "..." for v in values if v in text]

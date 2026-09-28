@@ -199,6 +199,10 @@ def rescore(result_dirs: list[Path], out: Path, model: str | None) -> int:
                 records.append(record)
                 continue
             common = record["checks"][:COMMON_CHECKS]
+            # File-only common checks can be recomputed; the rest needed the run's database.
+            static = {"no_secret_in_kirak_json": checks.check_no_secret_in_manifest,
+                      "kirak_first_scan": checks.check_scan}
+            common = [asdict(static[c["name"]](project)) if c["name"] in static else c for c in common]
             fresh = [asdict(r) for r in checks.scenario_checks(project, scenario.get("assert", []))]
             record["checks"] = common + fresh
             record["score"] = round(sum(c["passed"] for c in record["checks"]) / len(record["checks"]), 3)
