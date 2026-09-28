@@ -25,7 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `kirak-debugging`, with shared snippets (running the project's `kirak`, the
   Kirak-first guardrails, the module map, the review checklist) and references
   (access patterns, the custom-logic ladder).
-- Commands `/kirak-review`, `/kirak-new-model`, `/kirak-status` and the
+- Commands `/kirak-review`, `/kirak-new-model`, `/kirak-status` (user-invoked
+  only: `disable-model-invocation`, enforced by the lint) and the
   `kirak-reviewer` subagent.
 - Hooks (`kirak-hook.sh`, `kirak-hook.ps1`, `kirak_hook.py`, `kirak_scan.py`):
   validate after edits of Kirak files and block on errors, a migration

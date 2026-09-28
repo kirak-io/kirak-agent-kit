@@ -44,7 +44,6 @@ AUTO_ALLOW_ENV = ("CLAUDE_PLUGIN_OPTION_AUTO_ALLOW_READONLY", "KIRAK_HOOK_AUTO_A
 TRUE_VALUES = {"1", "true", "yes", "on"}
 
 KIRAK_JSON_RE = re.compile(r"^(kirak(\.local)?\.json|models\.json|models/.+\.json|agents/[^/]+\.json)$")
-MODEL_FILE_RE = re.compile(r"^(models\.json|models/.+\.json)$")
 SKIP_PY_PARTS = kirak_scan.SKIP_DIRS
 
 GUARDRAILS = """Kirak first: build with kirak.json, models and access rules, modules and providers, hooks,
@@ -170,7 +169,8 @@ def after_edit(root: Path, rel_paths: List[str]) -> Tuple[Optional[str], Optiona
                          f"Fix them before continuing:\n{error_text}")
             elif warnings:
                 context.append(f"Kirak validate: {warnings} warning(s):\n{warning_text}")
-            if not errors and any(MODEL_FILE_RE.match(p) for p in kirak_files):
+            # Models and kirak.json both change the schema: enabling a module adds its tables.
+            if not errors:
                 reminder = migration_reminder(root)
                 if reminder:
                     context.append(reminder)

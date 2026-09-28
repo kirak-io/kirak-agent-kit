@@ -1,4 +1,5 @@
 ---
+disable-model-invocation: true
 description: One-screen status of this Kirak project -- version, modules, models, env vars set or missing, migrations, validation problems.
 ---
 

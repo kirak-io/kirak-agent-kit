@@ -123,3 +123,10 @@ def test_json_output_and_exit_code(kit, capsys):
     out = capsys.readouterr().out
     assert exit_code == 1
     assert '"ok": false' in out and "verify_missing" in out
+
+
+def test_commands_must_not_be_model_invocable(kit):
+    write(kit / "src" / "commands" / "x.md", "---\ndescription: X\n---\nDo x.\n")
+    assert "command_model_invocable" in codes(lint.lint(kit, FACTS))
+    write(kit / "src" / "commands" / "x.md", "---\ndisable-model-invocation: true\ndescription: X\n---\nDo x.\n")
+    assert codes(lint.lint(kit, FACTS)) == []

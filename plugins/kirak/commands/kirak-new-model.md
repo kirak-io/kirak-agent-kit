@@ -1,4 +1,5 @@
 ---
+disable-model-invocation: true
 description: Add a Kirak model step by step -- fields, who can read and change it, validated draft, migration preview.
 argument-hint: [what the model is for]
 ---

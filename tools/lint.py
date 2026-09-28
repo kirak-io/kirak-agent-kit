@@ -35,6 +35,7 @@ from common import (  # noqa: E402
     SRC,
     iter_skill_folders,
     load_skill,
+    parse_frontmatter,
     read_text,
     shared_snippets,
     skills_root,
@@ -236,8 +237,21 @@ def check_line_facts(name: str, number: int, line: str, facts: Facts) -> list[Pr
     return problems
 
 
+def check_commands(root: Path) -> list[Problem]:
+    """Commands are typed by the developer. Claude Code also offers them to the model like skills;
+    an auto-invoked /kirak-status once replaced a whole task (evals, 2026-09-28)."""
+    problems: list[Problem] = []
+    base = root / SRC / "commands"
+    for path in sorted(base.glob("*.md")) if base.is_dir() else []:
+        frontmatter, _ = parse_frontmatter(read_text(path).splitlines())
+        if (frontmatter or {}).get("disable-model-invocation") != "true":
+            problems.append(Problem("command_model_invocable", ERROR, rel(root, path), 1,
+                                    "commands need 'disable-model-invocation: true' in their frontmatter"))
+    return problems
+
+
 def lint(root: Path, facts: Facts | None) -> list[Problem]:
-    problems = check_ascii(root)
+    problems = check_ascii(root) + check_commands(root)
     snippets = shared_snippets(root)
     for folder in iter_skill_folders(root):
         problems += check_frontmatter(root, folder)

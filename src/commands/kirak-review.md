@@ -1,4 +1,5 @@
 ---
+disable-model-invocation: true
 description: Review this Kirak project (models, access rules, Python data access, config, migrations) and report findings without changing anything.
 ---
 
