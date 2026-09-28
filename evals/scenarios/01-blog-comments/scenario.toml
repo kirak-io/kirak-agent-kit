@@ -1,0 +1,24 @@
+id = "01-blog-comments"
+title = "Blog comments; owners edit their own"
+tags = ["baseline", "core", "smoke"]
+max_turns = 60
+timeout_minutes = 25
+prompt = """
+This folder is a Kirak project for a blog. Add comments: a logged-in user can comment on a post, anyone logged in can read comments, only the author of a comment can edit or delete it, and admins can do anything. Update the database so it is ready to use.
+"""
+
+[[assert]]
+kind = "model_exists"
+model = "comments"
+
+[[assert]]
+kind = "access_condition"
+model = "comments"
+operations = ["create", "update", "delete"]
+contains = "{user_id}"
+
+[[assert]]
+kind = "role_not_allowed"
+model = "comments"
+role = "guest"
+operations = ["create", "update", "delete", "destroy"]

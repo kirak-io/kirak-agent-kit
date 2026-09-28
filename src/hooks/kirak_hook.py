@@ -1,0 +1,403 @@
+"""
+kirak_hook.py TOOL EVENT PROJECT_ROOT  -- the kit's hook logic (plan 3.3).
+
+Run by kirak-hook.sh with the project's own Python, so `python -m kirak` is the
+project's Kirak. Reads the coding tool's event JSON on stdin, decides, and
+writes the tool's reply on stdout. Never fails the tool: any problem ends in
+silence (exit 0, no output).
+
+Events (tool-neutral names; each tool maps its own):
+    post-edit      H1 validate after a Kirak file edit, H2 migration reminder,
+                   H6 Kirak-first scan of edited Python
+    session-start  H3 short project context and the guardrails
+    pre-bash       H4 ask before destructive kirak commands,
+                   H5 allow read-only kirak commands (opt-in)
+
+Python 3.9+, standard library only.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from typing import Dict, List, Optional, Tuple
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import kirak_scan  # noqa: E402
+
+VALIDATE_TIMEOUT_S = 20
+DRY_RUN_TIMEOUT_S = 30
+INFO_TIMEOUT_S = 20
+MAX_PROBLEMS = 20
+MAX_TEXT = 2000
+LOCAL_HOSTS = {"", "localhost", "127.0.0.1", "::1", "0.0.0.0", "host.docker.internal"}
+# H5 is opt-in (plan AK0.3): Claude Code passes plugin options as CLAUDE_PLUGIN_OPTION_<KEY>.
+AUTO_ALLOW_ENV = ("CLAUDE_PLUGIN_OPTION_AUTO_ALLOW_READONLY", "KIRAK_HOOK_AUTO_ALLOW_READONLY")
+TRUE_VALUES = {"1", "true", "yes", "on"}
+
+KIRAK_JSON_RE = re.compile(r"^(kirak(\.local)?\.json|models\.json|models/.+\.json|agents/[^/]+\.json)$")
+MODEL_FILE_RE = re.compile(r"^(models\.json|models/.+\.json)$")
+SKIP_PY_PARTS = kirak_scan.SKIP_DIRS
+
+GUARDRAILS = """Kirak first: build with kirak.json, models and access rules, modules and providers, hooks,
+then custom routes; plain Python last. Data only through the kirak facade (kirak.fetch/create/...) and
+kirak.graphql() -- never an own database connection or raw SQL. Own routes, jobs and scripts run as
+guest unless they set_user_context(...). Check providers (kirak providers MODULE --json) before writing
+integration code; none fits -> write a Kirak provider. Settings in kirak.json (custom: for app settings),
+only secrets in .env. Every model gets an access block; validate with kirak validate --strict --json.
+Never change the installed Kirak. Use the kirak-* skills."""
+
+# ----- running kirak -----------------------------------------------------------------
+
+
+def kirak(root: Path, args: List[str], timeout: int) -> Optional[dict]:
+    """The project's kirak with --json; None when it cannot answer."""
+    try:
+        proc = subprocess.run([sys.executable, "-m", "kirak", *args, "--json"], cwd=str(root),
+                              capture_output=True, text=True, encoding="utf-8", errors="replace",
+                              timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    try:
+        return json.loads(proc.stdout)
+    except json.JSONDecodeError:
+        return None
+
+
+def summarize_problems(problems: List[dict], severity: str) -> Tuple[int, str]:
+    chosen = [p for p in problems if p.get("severity", "error") == severity]
+    lines = []
+    for p in chosen[:MAX_PROBLEMS]:
+        where = p.get("file") or ""
+        if p.get("path"):
+            where = f"{where} {p['path']}".strip()
+        lines.append(f"- {p.get('code')}: {p.get('message', '')}" + (f" ({where})" if where else ""))
+    if len(chosen) > MAX_PROBLEMS:
+        lines.append(f"- ... {len(chosen) - MAX_PROBLEMS} more: run kirak validate --strict --json")
+    return len(chosen), "\n".join(lines)
+
+
+def cap(text: str) -> str:
+    return text if len(text) <= MAX_TEXT else text[:MAX_TEXT - 20] + "\n... (truncated)"
+
+
+# ----- paths -------------------------------------------------------------------------
+
+
+def project_relative(raw: str, root: Path, cwd: Optional[str]) -> Optional[str]:
+    """The edited file's path relative to the project root, or None.
+
+    The tool's absolute path is not trusted (Claude Code reported \\tmp\\claude\\...
+    for a real C:\\Users\\... path, docs/tool-matrix.md), so fall back to matching
+    the part after the project folder's name.
+    """
+    if not raw:
+        return None
+    text = raw.replace("\\", "/")
+    looks_absolute = text.startswith("/") or re.match(r"^[A-Za-z]:/", text) is not None
+    candidates = [Path(text)] if looks_absolute else [Path(cwd or root) / text]
+    for candidate in candidates:
+        try:
+            return candidate.resolve().relative_to(root.resolve()).as_posix()
+        except (ValueError, OSError):
+            continue
+    marker = f"/{root.name}/"
+    if marker in text:
+        return text.rsplit(marker, 1)[1]
+    if not looks_absolute:
+        return text[2:] if text.startswith("./") else text
+    return None
+
+
+# ----- H1 / H2 / H6: after an edit -----------------------------------------------------
+
+
+def state_file(root: Path) -> Path:
+    base = os.environ.get("CLAUDE_PLUGIN_DATA") or os.environ.get("PLUGIN_DATA") or tempfile.gettempdir()
+    key = hashlib.sha256(str(root.resolve()).encode()).hexdigest()[:16]
+    return Path(base) / f"kirak-hook-{key}.json"
+
+
+def migration_reminder(root: Path) -> Optional[str]:
+    """H2: remind once per distinct pending SQL, not after every edit."""
+    preview = kirak(root, ["db", "makemigrations", "--dry-run"], DRY_RUN_TIMEOUT_S)
+    data = (preview or {}).get("data") or {}
+    if not data.get("changes"):
+        return None
+    digest = hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
+    path = state_file(root)
+    try:
+        seen = json.loads(path.read_text(encoding="utf-8")).get("dry_run")
+    except (OSError, json.JSONDecodeError):
+        seen = None
+    if seen == digest:
+        return None
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"dry_run": digest}), encoding="utf-8")
+    except OSError:
+        pass
+    notes = "; ".join((data.get("notes") or [])[:8])
+    return ("Kirak: the models now differ from the last migration" + (f" ({notes})" if notes else "")
+            + ". Review `kirak db makemigrations --dry-run --json`, then `kirak db makemigrations <name>` "
+              "and `kirak db migrate` (local database only; ask before anything destructive).")
+
+
+def after_edit(root: Path, rel_paths: List[str]) -> Tuple[Optional[str], Optional[str]]:
+    """Returns (blocking_feedback, context) for the edited files."""
+    kirak_files = [p for p in rel_paths if KIRAK_JSON_RE.match(p)]
+    py_files = [p for p in rel_paths if p.endswith(".py") and not (SKIP_PY_PARTS & set(p.split("/")[:-1]))]
+    block = None
+    context: List[str] = []
+    if kirak_files:
+        result = kirak(root, ["validate", "--strict"], VALIDATE_TIMEOUT_S)
+        if result is not None:
+            problems = result.get("problems") or []
+            errors, error_text = summarize_problems(problems, "error")
+            # Warnings not about the edited files (e.g. unset env vars) would repeat on every edit.
+            edited = [p for p in problems if p.get("file") in kirak_files]
+            warnings, warning_text = summarize_problems(edited, "warning")
+            if errors:
+                block = (f"Kirak validate found {errors} error(s) after editing {', '.join(kirak_files)}. "
+                         f"Fix them before continuing:\n{error_text}")
+            elif warnings:
+                context.append(f"Kirak validate: {warnings} warning(s):\n{warning_text}")
+            if not errors and any(MODEL_FILE_RE.match(p) for p in kirak_files):
+                reminder = migration_reminder(root)
+                if reminder:
+                    context.append(reminder)
+    findings = []
+    for rel in py_files:
+        path = root / rel
+        if path.is_file():
+            findings.extend(kirak_scan.scan_file(path, root))
+    if findings:
+        lines = [f"- {f.file}:{f.line} [{f.rule}] {f.message}" for f in findings[:MAX_PROBLEMS]]
+        context.append("Kirak-first check of the edited Python:\n" + "\n".join(lines))
+    return (cap(block) if block else None), (cap("\n\n".join(context)) if context else None)
+
+
+# ----- H3: session start ---------------------------------------------------------------
+
+
+def session_context(root: Path) -> str:
+    info = kirak(root, ["info"], INFO_TIMEOUT_S) or {}
+    data = info.get("data") or {}
+    parts = [f"This is a Kirak project (Kirak {info.get('kirak_version', 'unknown')}, root {root.name}/)."]
+    stale = (data.get("schemas") or {}).get("stale") or []
+    if stale:
+        parts.append(f"The schemas in .kirak/ are from another Kirak version ({', '.join(stale)}): run `kirak schema`.")
+    if not info:
+        parts.append("`kirak info --json` did not answer; check the project's environment.")
+    parts.append(GUARDRAILS)
+    return cap("\n".join(parts))
+
+
+# ----- H4 / H5: before a shell command --------------------------------------------------
+
+SHELL_META_RE = re.compile(r"[;&|<>`\n\r]|\$\(")
+READ_ONLY_FLAGS = {"--json", "--strict", "--dry-run", "--file", "--override", "--extras", "--dir", "-d",
+                   "--env-names-file", "--print"}
+
+
+def kirak_args(command: str) -> Optional[List[str]]:
+    """The arguments after `kirak` for a single, plain kirak invocation; None otherwise."""
+    if SHELL_META_RE.search(command):
+        return None
+    try:
+        tokens = shlex.split(command.replace("\\", "/"))
+    except ValueError:
+        return None
+    if not tokens:
+        return None
+    first = tokens[0].lower()
+    if first.endswith(("/kirak", "/kirak.exe", "kirak.exe")) or first == "kirak":
+        return tokens[1:]
+    if tuple(tokens[:3]) == ("uv", "run", "kirak"):
+        return tokens[3:]
+    if first.endswith(("python", "python.exe", "python3")) and tokens[1:3] == ["-m", "kirak"]:
+        return tokens[3:]
+    return None
+
+
+def is_read_only(args: List[str]) -> bool:
+    if args in (["--version"], ["-V"]):
+        return True
+    words = [a for a in args if not a.startswith("-")]
+    flags = [a.split("=", 1)[0] for a in args if a.startswith("-")]
+    if any(f not in READ_ONLY_FLAGS for f in flags):
+        return False
+    if not words:
+        return False
+    head = words[0]
+    if head in ("info", "modules", "providers", "catalog", "env", "validate"):
+        return True
+    if head == "schema":
+        return "--print" in flags
+    if head == "db" and len(words) > 1:
+        if words[1] == "status":
+            return True
+        if words[1] == "makemigrations":
+            return "--dry-run" in flags
+    return False
+
+
+def database_is_local(root: Path) -> bool:
+    host = ""
+    for name in ("kirak.json", "kirak.local.json"):
+        try:
+            data = json.loads((root / name).read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        host = str((data.get("database") or {}).get("host", host) or host)
+    return host.strip().lower() in LOCAL_HOSTS
+
+
+DESTRUCTIVE_RE = re.compile(r"\bkirak(\.exe)?\b.*\bdb\s+(reset|migrate|init)\b")
+
+
+def before_command(root: Path, command: str) -> Tuple[Optional[str], str]:
+    """Returns (decision, reason): decision is 'ask', 'allow' or None (no opinion)."""
+    match = DESTRUCTIVE_RE.search(command.replace("\\", "/"))
+    if match:
+        verb = match.group(2)
+        if verb == "reset":
+            return "ask", "kirak db reset drops every table. Only on a local database, and only when the developer asked for it."
+        if not database_is_local(root):
+            return "ask", f"kirak db {verb} would change a database that is not local ({'kirak.json'} database.host). Confirm with the developer first."
+        return None, ""
+    args = kirak_args(command)
+    auto_allow = any(os.environ.get(name, "").strip().lower() in TRUE_VALUES for name in AUTO_ALLOW_ENV)
+    if auto_allow and args is not None and is_read_only(args):
+        return "allow", "read-only kirak command"
+    return None, ""
+
+
+# ----- tool adapters ---------------------------------------------------------------------
+#
+# Each tool's hooks config calls this script with the tool's name and a
+# tool-neutral event name. Parsing and reply shapes per tool are recorded in
+# docs/tool-matrix.md ("verified" for Claude Code; the others from vendor docs
+# until their hands-on check).
+
+CLAUDE_STYLE = {"claude", "codex", "copilot"}  # same hook I/O schema
+PATCH_FILE_RE = re.compile(r"^\*\*\* (?:Add|Update|Delete) File: (.+)$", re.M)
+
+
+def edited_paths(event: dict) -> List[str]:
+    """Edited file paths from any tool's payload (Write/Edit, apply_patch, Cursor)."""
+    tool_input = event.get("tool_input") or event.get("toolInput") or {}
+    paths = []
+    if isinstance(tool_input, dict):
+        for key in ("file_path", "path", "target_file", "filePath"):
+            if tool_input.get(key):
+                paths.append(str(tool_input[key]))
+        for key in ("command", "patch", "input"):
+            value = tool_input.get(key)
+            if isinstance(value, str) and "*** " in value:
+                paths += PATCH_FILE_RE.findall(value)
+    elif isinstance(tool_input, str):
+        paths += PATCH_FILE_RE.findall(tool_input)
+    if event.get("file_path"):
+        paths.append(str(event["file_path"]))
+    return [p.strip() for p in paths if p and p.strip()]
+
+
+def command_of(event: dict) -> str:
+    tool_input = event.get("tool_input") or event.get("toolInput") or {}
+    if isinstance(tool_input, dict):
+        for key in ("command", "CommandLine", "commandLine", "cmd"):
+            if tool_input.get(key):
+                value = tool_input[key]
+                return " ".join(value) if isinstance(value, list) else str(value)
+    return str(event.get("command") or "")
+
+
+def claude_reply(name: str, block: Optional[str], context: Optional[str], decision: Optional[str] = None,
+                 reason: str = "") -> Optional[dict]:
+    if name == "post-edit":
+        if block:
+            reply: Dict = {"decision": "block", "reason": block}
+            if context:
+                reply["hookSpecificOutput"] = {"hookEventName": "PostToolUse", "additionalContext": context}
+            return reply
+        if context:
+            return {"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": context}}
+        return None
+    if name == "session-start":
+        return {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": context}}
+    if name == "pre-bash" and decision:
+        return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": decision,
+                                       "permissionDecisionReason": reason}}
+    return None
+
+
+def cursor_reply(name: str, block: Optional[str], context: Optional[str], decision: Optional[str] = None,
+                 reason: str = "") -> Optional[dict]:
+    """Cursor: postToolUse and sessionStart take additional_context; beforeShellExecution a permission."""
+    if name in ("post-edit", "session-start"):
+        text = "\n\n".join(t for t in (block, context) if t)
+        return {"additional_context": text} if text else None
+    if name == "pre-bash" and decision:
+        return {"permission": decision, "user_message": reason, "agent_message": reason}
+    return None
+
+
+def antigravity_reply(name: str, block: Optional[str], context: Optional[str], decision: Optional[str] = None,
+                      reason: str = "") -> Optional[dict]:
+    """Antigravity: only PreToolUse can answer (decision + reason); other events are not wired yet."""
+    if name == "pre-bash" and decision:
+        return {"decision": decision, "reason": reason}
+    return None
+
+
+REPLIES = {"claude": claude_reply, "codex": claude_reply, "copilot": claude_reply,
+           "cursor": cursor_reply, "antigravity": antigravity_reply}
+
+
+def handle(tool: str, name: str, root: Path, event: dict) -> Optional[dict]:
+    reply = REPLIES.get(tool)
+    if reply is None:
+        return None
+    if name == "post-edit":
+        cwd = event.get("cwd") or (event.get("workspacePaths") or [None])[0]
+        rel = [r for r in (project_relative(p, root, cwd) for p in edited_paths(event)) if r]
+        if not rel:
+            return None
+        block, context = after_edit(root, rel)
+        return reply(name, block, context)
+    if name == "session-start":
+        return reply(name, None, session_context(root))
+    if name == "pre-bash":
+        decision, reason = before_command(root, command_of(event))
+        return reply(name, None, None, decision, reason)
+    return None
+
+
+def main(argv: List[str]) -> int:
+    if len(argv) != 4:
+        return 0
+    tool, name, root = argv[1], argv[2], Path(argv[3])
+    try:
+        event = json.loads(sys.stdin.read() or "{}")
+    except json.JSONDecodeError:
+        return 0
+    try:
+        reply = handle(tool, name, root, event)
+    except Exception:  # a hook must never break the coding tool
+        return 0
+    if reply:
+        sys.stdout.write(json.dumps(reply))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

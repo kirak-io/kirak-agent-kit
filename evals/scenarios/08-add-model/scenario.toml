@@ -1,0 +1,24 @@
+id = "08-add-model"
+title = "Public catalog, admin-managed"
+tags = ["core"]
+max_turns = 50
+timeout_minutes = 20
+prompt = """
+This folder is a Kirak project. Add a product catalog: each product has a name, a price and a stock count. Anyone, even without logging in, can browse and search products; only admins can create, change or delete them. Update the database so it is ready to use.
+"""
+
+[[assert]]
+kind = "model_exists"
+model = "products"
+
+[[assert]]
+kind = "role_not_allowed"
+model = "products"
+role = "user"
+operations = ["create", "update", "delete", "destroy"]
+
+[[assert]]
+kind = "role_not_allowed"
+model = "products"
+role = "guest"
+operations = ["create", "update", "delete", "destroy"]

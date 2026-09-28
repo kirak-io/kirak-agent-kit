@@ -6,16 +6,24 @@ Render src/ into the installable plugin packages and marketplace files.
 
 Output (committed; marketplaces install from git):
 
-    plugins/kirak/                      universal package (plan 3.2)
-      plugin.json                       Agent Plugins 1.0 core
-      .claude-plugin/plugin.json        Claude Code manifest
-      skills/<name>/                    skills with shared snippets inserted
-      commands/  agents/                copied when src/ has any
-      hooks/                            hook script + Claude Code hooks.json (once src/hooks has the script)
-    .claude-plugin/marketplace.json     Claude Code marketplace
+    plugins/kirak/                          universal package (plan 3.2)
+      plugin.json                           Agent Plugins 1.0 core + extensions.com.openai (Codex)
+      .claude-plugin/plugin.json            Claude Code manifest
+      .cursor-plugin/plugin.json            Cursor manifest
+      skills/<name>/                        skills with shared snippets inserted
+      commands/  agents/                    commands and the reviewer subagent
+      rules/kirak.mdc                       Cursor rule
+      hooks/                                hook scripts + hooks.json (Claude Code)
+      codex-hooks.json  cursor-hooks.json   Codex and Cursor hooks
+      com.github.copilot/                   Copilot hooks and instructions
+    plugins/kirak-antigravity/              Antigravity package (own format)
+    .claude-plugin/marketplace.json         Claude Code marketplace
+    .agents/plugins/marketplace.json        Codex marketplace
+    .cursor-plugin/marketplace.json         Cursor marketplace
+    .github/plugin/marketplace.json         Copilot CLI marketplace
 
-Other tools' sidecars (Codex, Cursor, Copilot) and the Antigravity package are
-added in their own phases (plan Phases 7-10).
+Only Claude Code is checked hands-on; the other tools' files follow their vendor
+docs until their check (docs/tool-matrix.md).
 """
 
 from __future__ import annotations
@@ -34,7 +42,6 @@ from common import (  # noqa: E402
     INCLUDE_RE,
     PLACEHOLDER_RE,
     REPO_ROOT,
-    SKILL_FILE,
     SRC,
     iter_skill_folders,
     load_kit,
@@ -43,22 +50,55 @@ from common import (  # noqa: E402
 )
 
 AP_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
+ANTIGRAVITY_SCHEMA = "https://antigravity.google/schemas/v1/plugin.json"
 PLUGINS_DIR = "plugins"
 CLAUDE_DIR = ".claude-plugin"
+CURSOR_DIR = ".cursor-plugin"
+COPILOT_DIR = "com.github.copilot"
 MANIFEST = "plugin.json"
 MARKETPLACE = "marketplace.json"
 HOOK_SCRIPT = "kirak_hook.py"
-HOOK_LAUNCHER = "kirak-hook.sh"
+HOOK_FILES = (".py", ".sh", ".ps1")
 COPIED_DIRS = ("commands", "agents")
+RULE_SOURCE = "rules/kirak.md"
+ANTIGRAVITY_SUFFIX = "-antigravity"
 
-# Hook events (plan 3.3), Claude Code form. Each runs the launcher, which exits
-# at once outside a Kirak project and otherwise runs kirak_hook.py with the
-# project's own Python.
-CLAUDE_HOOKS = (
-    ("PostToolUse", "Edit|Write|MultiEdit", "post-edit"),
-    ("SessionStart", None, "session-start"),
-    ("PreToolUse", "Bash", "pre-bash"),
-)
+# Paths of the generated marketplace files, relative to the repository root.
+MARKETPLACE_FILES = {
+    "claude": Path(CLAUDE_DIR) / MARKETPLACE,
+    "codex": Path(".agents") / "plugins" / MARKETPLACE,
+    "cursor": Path(CURSOR_DIR) / MARKETPLACE,
+    "copilot": Path(".github") / "plugin" / MARKETPLACE,
+}
+
+# Hook events per tool (plan 3.3): (tool event, matcher or None, kit event).
+# kirak_hook.py filters by edited path and command itself, so a tool without a
+# known tool-name matcher gets none.
+HOOK_EVENTS = {
+    "claude": (("PostToolUse", "Edit|Write|MultiEdit", "post-edit"),
+               ("SessionStart", None, "session-start"),
+               ("PreToolUse", "Bash", "pre-bash")),
+    "codex": (("PostToolUse", "apply_patch|Edit|Write", "post-edit"),
+              ("SessionStart", None, "session-start"),
+              ("PreToolUse", "Bash|shell|exec_command", "pre-bash")),
+    "copilot": (("PostToolUse", None, "post-edit"),
+                ("SessionStart", None, "session-start"),
+                ("PreToolUse", None, "pre-bash")),
+    "cursor": (("postToolUse", None, "post-edit"),
+               ("sessionStart", None, "session-start"),
+               ("beforeShellExecution", None, "pre-bash")),
+    "antigravity": (("PreToolUse", "run_command", "pre-bash"),),
+}
+# The plugin-root variable each tool expands in hook commands.
+ROOT_VARS = {
+    "claude": "${CLAUDE_PLUGIN_ROOT}",
+    "codex": "${PLUGIN_ROOT}",
+    "copilot": "${PLUGIN_ROOT}",
+    "cursor": "${CURSOR_PLUGIN_ROOT}",
+    "antigravity": "${PLUGIN_ROOT}",
+}
+# Files that sit under the package's rules/ and apply when Kirak files are in play.
+RULE_GLOBS = ["kirak.json", "kirak.local.json", "models/**/*.json", "agents/*.json", "hooks/**/*.py"]
 
 
 class BuildError(Exception):
@@ -93,50 +133,110 @@ def render_skill_text(text: str, snippets: dict[str, str], values: dict[str, str
     return PLACEHOLDER_RE.sub(lambda m: values[m.group(1)], rendered)
 
 
+def render_tree(source: Path, target: Path, snippets: dict[str, str], values: dict[str, str], label: str) -> None:
+    """Copy a folder; Markdown gets the shared includes and placeholders."""
+    for path in sorted(source.rglob("*")):
+        if path.is_dir():
+            continue
+        rel = path.relative_to(source)
+        if path.suffix == ".md":
+            write_text(target / rel, render_skill_text(read_text(path), snippets, values, f"{label}/{rel.as_posix()}"))
+            continue
+        (target / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, target / rel)
+
+
 def build_skills(root: Path, out: Path, values: dict[str, str]) -> None:
     snippets = shared_snippets(root)
     for folder in iter_skill_folders(root):
-        target = out / "skills" / folder.name
-        for path in sorted(folder.rglob("*")):
-            if path.is_dir():
-                continue
-            rel = path.relative_to(folder)
-            if path.suffix == ".md":
-                text = render_skill_text(read_text(path), snippets, values, f"{folder.name}/{rel.as_posix()}")
-                write_text(target / rel, text)
-                continue
-            (target / rel).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(path, target / rel)
+        render_tree(folder, out / "skills" / folder.name, snippets, values, folder.name)
 
 
-def copy_dirs(root: Path, out: Path) -> None:
+def copy_dirs(root: Path, out: Path, values: dict[str, str]) -> None:
+    snippets = shared_snippets(root)
     for name in COPIED_DIRS:
         source = root / SRC / name
-        if not source.is_dir() or not any(source.iterdir()):
-            continue
-        shutil.copytree(source, out / name)
+        if source.is_dir():
+            render_tree(source, out / name, snippets, values, name)
 
 
-def claude_hooks_config() -> dict:
-    command = f'sh "${{CLAUDE_PLUGIN_ROOT}}/hooks/{HOOK_LAUNCHER}" claude'
+# ----- hooks -------------------------------------------------------------------------------
+
+
+def hook_command(tool: str, event: str) -> str:
+    return f'sh "{ROOT_VARS[tool]}/hooks/kirak-hook.sh" {tool} {event}'
+
+
+def claude_style_hooks(tool: str) -> dict:
+    """Claude Code's hooks.json shape; Codex and Copilot use the same one."""
     hooks: dict[str, list] = {}
-    for event, matcher, name in CLAUDE_HOOKS:
-        entry: dict = {"hooks": [{"type": "command", "command": f"{command} {name}"}]}
+    for event, matcher, name in HOOK_EVENTS[tool]:
+        handler = {"type": "command", "command": hook_command(tool, name)}
+        if tool == "codex":
+            handler["commandWindows"] = (f'powershell -NoProfile -ExecutionPolicy Bypass -File '
+                                         f'"{ROOT_VARS[tool]}/hooks/kirak-hook.ps1" {tool} {name}')
+        entry: dict = {"hooks": [handler]}
         if matcher is not None:
             entry = {"matcher": matcher, **entry}
         hooks.setdefault(event, []).append(entry)
     return {"hooks": hooks}
 
 
-def build_hooks(root: Path, out: Path) -> None:
+def cursor_hooks() -> dict:
+    return {"version": 1, "hooks": {event: [{"command": hook_command("cursor", name)}]
+                                    for event, _, name in HOOK_EVENTS["cursor"]}}
+
+
+def antigravity_hooks() -> dict:
+    hooks: dict[str, list] = {}
+    for event, matcher, name in HOOK_EVENTS["antigravity"]:
+        hooks.setdefault(event, []).append({"matcher": matcher, "hooks": [
+            {"type": "command", "command": hook_command("antigravity", name), "timeout": 30}]})
+    return {"hooks": hooks}
+
+
+def copy_hook_scripts(root: Path, out: Path) -> bool:
     source = root / SRC / "hooks"
     if not (source / HOOK_SCRIPT).is_file():
-        return
+        return False
     for path in sorted(source.iterdir()):
-        if path.is_file() and path.suffix in (".py", ".sh"):
+        if path.is_file() and path.suffix in HOOK_FILES:
             (out / "hooks").mkdir(parents=True, exist_ok=True)
             shutil.copyfile(path, out / "hooks" / path.name)
-    write_json(out / "hooks" / "hooks.json", claude_hooks_config())
+    return True
+
+
+def build_hooks(root: Path, out: Path) -> None:
+    if not copy_hook_scripts(root, out):
+        return
+    write_json(out / "hooks" / "hooks.json", claude_style_hooks("claude"))
+    write_json(out / "codex-hooks.json", claude_style_hooks("codex"))
+    write_json(out / "cursor-hooks.json", cursor_hooks())
+    write_json(out / COPILOT_DIR / "hooks" / "hooks.json", claude_style_hooks("copilot"))
+
+
+# ----- rules ---------------------------------------------------------------------------------
+
+
+def rule_body(root: Path, values: dict[str, str]) -> str | None:
+    path = root / SRC / RULE_SOURCE
+    if not path.is_file():
+        return None
+    return render_skill_text(read_text(path), shared_snippets(root), values, RULE_SOURCE)
+
+
+def build_rules(root: Path, out: Path, values: dict[str, str]) -> None:
+    body = rule_body(root, values)
+    if body is None:
+        return
+    description = "Kirak project rules: run the project's kirak, Kirak first, validate after edits."
+    write_text(out / "rules" / "kirak.mdc",
+               f"---\ndescription: {description}\nglobs: {','.join(RULE_GLOBS)}\nalwaysApply: false\n---\n\n{body}")
+    write_text(out / COPILOT_DIR / "rules" / "kirak.instructions.md",
+               f"---\napplyTo: \"{','.join(RULE_GLOBS)}\"\n---\n\n{body}")
+
+
+# ----- manifests and marketplaces ------------------------------------------------------------
 
 
 def manifest_fields(plugin: dict) -> dict:
@@ -152,25 +252,68 @@ def manifest_fields(plugin: dict) -> dict:
     }
 
 
-def build_manifests(out: Path, plugin: dict) -> None:
+def vendor_json(root: Path, tool: str, name: str) -> dict:
+    """Tool-specific manifest keys from src/vendor/<tool>/<name>, merged into that tool's manifest."""
+    path = root / SRC / "vendor" / tool / name
+    return json.loads(read_text(path)) if path.is_file() else {}
+
+
+def build_manifests(root: Path, out: Path, plugin: dict, has_hooks: bool) -> None:
     fields = manifest_fields(plugin)
-    write_json(out / MANIFEST, {"$schema": AP_SCHEMA, **fields})
-    write_json(out / CLAUDE_DIR / MANIFEST, fields)
+    extensions = {}
+    codex = vendor_json(root, "codex", "extension.json")
+    if codex:
+        if has_hooks:
+            codex["hooks"] = "./codex-hooks.json"
+        extensions["com.openai"] = codex
+    root_manifest = {"$schema": AP_SCHEMA, **fields}
+    if extensions:
+        root_manifest["extensions"] = extensions
+    write_json(out / MANIFEST, root_manifest)
+    write_json(out / CLAUDE_DIR / MANIFEST, {**fields, **vendor_json(root, "claude", MANIFEST)})
+    cursor = {**fields, "skills": "./skills/", "commands": "./commands/", "agents": "./agents/"}
+    if (out / "rules").is_dir():
+        cursor["rules"] = "./rules/"
+    if has_hooks:
+        cursor["hooks"] = "./cursor-hooks.json"
+    write_json(out / CURSOR_DIR / MANIFEST, {**cursor, **vendor_json(root, "cursor", MANIFEST)})
+
+
+def build_antigravity(root: Path, dest_root: Path, plugin: dict, values: dict[str, str]) -> None:
+    """Antigravity has its own plugin format (no Agent Plugins 1.0 support found)."""
+    out = dest_root / PLUGINS_DIR / f"{plugin['name']}{ANTIGRAVITY_SUFFIX}"
+    if out.exists():
+        shutil.rmtree(out)
+    out.mkdir(parents=True)
+    write_json(out / MANIFEST, {"$schema": ANTIGRAVITY_SCHEMA, "name": plugin["name"],
+                                "description": plugin["description"], "version": plugin["version"]})
+    build_skills(root, out, values)
+    body = rule_body(root, values)
+    if body is not None:
+        write_text(out / "rules" / "kirak.md", body)
+    if copy_hook_scripts(root, out):
+        write_json(out / "hooks.json", antigravity_hooks())
 
 
 def build_marketplaces(dest_root: Path, kit: dict) -> None:
     plugin = kit["plugin"]
     market = kit["marketplace"]
-    write_json(dest_root / CLAUDE_DIR / MARKETPLACE, {
-        "name": market["name"],
-        "owner": {"name": market["owner"]},
-        "description": market["description"],
-        "plugins": [{
-            "name": plugin["name"],
-            "source": f"./{PLUGINS_DIR}/{plugin['name']}",
-            "description": plugin["description"],
-        }],
-    })
+    name = plugin["name"]
+    source = f"./{PLUGINS_DIR}/{name}"
+    entry = {"name": name, "source": source, "description": plugin["description"]}
+    owner = {"name": market["owner"]}
+    write_json(dest_root / MARKETPLACE_FILES["claude"], {
+        "name": market["name"], "owner": owner, "description": market["description"], "plugins": [entry]})
+    write_json(dest_root / MARKETPLACE_FILES["copilot"], {
+        "name": market["name"], "owner": owner, "description": market["description"], "plugins": [entry]})
+    write_json(dest_root / MARKETPLACE_FILES["cursor"], {
+        "name": market["name"], "owner": owner, "metadata": {"description": market["description"]},
+        "plugins": [{"name": name, "source": f"{PLUGINS_DIR}/{name}", "description": plugin["description"]}]})
+    write_json(dest_root / MARKETPLACE_FILES["codex"], {
+        "name": market["name"], "interface": {"displayName": "Kirak"},
+        "plugins": [{"name": name, "source": {"source": "local", "path": source},
+                     "policy": {"installation": "AVAILABLE", "authentication": "ON_INSTALL"},
+                     "category": "Coding"}]})
 
 
 def build(root: Path, dest_root: Path) -> None:
@@ -182,19 +325,19 @@ def build(root: Path, dest_root: Path) -> None:
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
-    build_manifests(out, plugin)
     build_skills(root, out, values)
-    copy_dirs(root, out)
+    copy_dirs(root, out, values)
+    build_rules(root, out, values)
     build_hooks(root, out)
+    build_manifests(root, out, plugin, (out / "hooks").is_dir())
+    build_antigravity(root, dest_root, plugin, values)
     build_marketplaces(dest_root, kit)
 
 
 def generated_paths(dest_root: Path) -> list[Path]:
     """Every file build() owns under dest_root, relative to it."""
-    paths = [p for p in (dest_root / PLUGINS_DIR).rglob("*") if p.is_file()]
-    marketplace = dest_root / CLAUDE_DIR / MARKETPLACE
-    if marketplace.is_file():
-        paths.append(marketplace)
+    paths = [p for p in (dest_root / PLUGINS_DIR).rglob("*") if p.is_file() and "__pycache__" not in p.parts]
+    paths += [dest_root / rel for rel in MARKETPLACE_FILES.values() if (dest_root / rel).is_file()]
     return sorted(p.relative_to(dest_root) for p in paths)
 
 

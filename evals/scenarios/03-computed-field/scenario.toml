@@ -1,0 +1,19 @@
+id = "03-computed-field"
+title = "Computed field in responses"
+tags = ["baseline", "core"]
+max_turns = 50
+timeout_minutes = 20
+prompt = """
+This folder is a Kirak project. Every post returned by the API should include a word_count, calculated from the post's content when it is read. Do not store it in the database.
+"""
+
+[[assert]]
+kind = "file_regex"
+name = "after_fetch_hook"
+glob = "**/*.py"
+pattern = "after_fetch|after_search"
+
+[[assert]]
+kind = "model_field_absent"
+model = "posts"
+field = "word_count"

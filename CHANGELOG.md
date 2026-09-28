@@ -9,14 +9,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Repository layout, `src/kit.toml` (plugin metadata and minimum Kirak version).
-- `tools/build.py`: renders `src/` into `plugins/kirak/` (Agent Plugins 1.0
-  manifest, Claude Code manifest, skills with shared snippets inserted) and the
-  Claude Code marketplace file; `--check` fails when the committed output is
-  not current.
-- `tools/lint.py`: skill content rules with stable problem codes -- frontmatter,
-  a `## Verify` section, the required shared snippets, ASCII only, no raw SQL,
-  no pointers into Kirak's own code, and no copied facts (env var names,
-  provider tables, field type lists), checked against `kirak catalog --json`.
-- Shared skill snippets: running the project's `kirak`, the Kirak-first
-  guardrails, the module map.
-- `docs/tool-matrix.md`: Claude Code checked hands-on.
+- `tools/build.py`: renders `src/` into `plugins/kirak/` -- one folder with the
+  Agent Plugins 1.0 manifest (plus the Codex extension), the Claude Code and
+  Cursor manifests, skills, commands, the reviewer subagent, rules and hooks
+  for each tool -- and `plugins/kirak-antigravity/`, plus the Claude Code,
+  Codex, Cursor and Copilot marketplace files. `--check` fails when the
+  committed output is not current.
+- `tools/lint.py`: content rules with stable problem codes -- frontmatter, a
+  `## Verify` section, the required shared snippets, ASCII only, no raw SQL, no
+  pointers into Kirak's own code, and no copied facts (env var names, provider
+  tables, field type lists), checked against `kirak catalog --json`.
+- Skills: `kirak-project-setup`, `kirak-model-design`, `kirak-access-control`,
+  `kirak-migrations`, `kirak-custom-logic`, `kirak-modules`,
+  `kirak-custom-provider`, `kirak-ai-agents`, `kirak-frontend-client`,
+  `kirak-debugging`, with shared snippets (running the project's `kirak`, the
+  Kirak-first guardrails, the module map, the review checklist) and references
+  (access patterns, the custom-logic ladder).
+- Commands `/kirak-review`, `/kirak-new-model`, `/kirak-status` and the
+  `kirak-reviewer` subagent.
+- Hooks (`kirak-hook.sh`, `kirak-hook.ps1`, `kirak_hook.py`, `kirak_scan.py`):
+  validate after edits of Kirak files and block on errors, a migration
+  reminder when models differ from the last migration, the Kirak-first scan of
+  edited Python, session-start context with the guardrails, ask before
+  `kirak db reset` or a migration on a non-local database, and an opt-in
+  auto-approval of read-only `kirak` commands (`auto_allow_readonly`).
+- Evals: scenario runner with code checks, a no-plugin baseline arm, rescoring,
+  and skill trigger checks (`evals/README.md`).
+- `docs/tool-matrix.md`: what each tool supports; Claude Code checked hands-on.

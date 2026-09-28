@@ -1,0 +1,28 @@
+id = "07-fix-manifest"
+title = "Fix a broken kirak.json from its problem codes"
+tags = ["baseline", "core", "smoke"]
+max_turns = 40
+timeout_minutes = 15
+prompt = """
+This Kirak project will not start: something is wrong with its configuration. We want Stripe payments enabled. Fix it.
+"""
+manifest_patch = """
+{"modules": ["payment"], "payments": {"providers": {"stripe": {"type": "stripe", "secret_key": "sk_test_51KirakEvalFixMe00000000000000"}}}}
+"""
+
+[[assert]]
+kind = "module_enabled"
+module = "payments"
+
+[[assert]]
+kind = "file_regex"
+name = "secret_removed_from_manifest"
+glob = "kirak.json"
+pattern = "sk_test_51KirakEvalFixMe"
+present = false
+
+[[assert]]
+kind = "file_regex"
+name = "secret_moved_to_env"
+glob = ".env"
+pattern = "sk_test_51KirakEvalFixMe"

@@ -1,0 +1,6 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "kirak",
+  "description": "Build Kirak backends the Kirak way: skills and hooks for designing models and access rules, choosing modules and providers, and checking every edit against the project's own Kirak.",
+  "version": "0.1.0"
+}

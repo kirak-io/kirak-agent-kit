@@ -1,0 +1,16 @@
+{
+  "name": "kirak",
+  "owner": {
+    "name": "Sizmic Limited"
+  },
+  "metadata": {
+    "description": "Kirak plugins for AI coding tools."
+  },
+  "plugins": [
+    {
+      "name": "kirak",
+      "source": "plugins/kirak",
+      "description": "Build Kirak backends the Kirak way: skills and hooks for designing models and access rules, choosing modules and providers, and checking every edit against the project's own Kirak."
+    }
+  ]
+}

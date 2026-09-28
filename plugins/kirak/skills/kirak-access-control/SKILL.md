@@ -1,0 +1,138 @@
+---
+name: kirak-access-control
+description: Write or review who can read and change data in a Kirak project -- the access block of a model, roles, row-level conditions like owner-only or tenant isolation, public read, admin-only, field-level visibility, and custom JWT claims. Use whenever a model is created or changed, or the developer says who should see or edit something.
+---
+
+# Secure Kirak models with access rules
+
+Every Kirak model carries its own security policy in `access`. It is enforced
+on every REST, GraphQL and in-process call, for the identity the call runs as.
+Getting it right here is the whole security of the app's data.
+
+## Running Kirak
+
+Needs Kirak 0.2.0 or later: check `kirak --version`. On an older Kirak,
+tell the developer which step needs a newer version and continue without it.
+
+Always run the project's own `kirak`, so every answer matches the Kirak
+version the project runs on -- never one installed elsewhere:
+
+- a uv project (has `uv.lock`): `uv run kirak ...`
+- otherwise the virtual environment's: `.venv/bin/kirak`
+  (Windows: `.venv\Scripts\kirak.exe`), or `python -m kirak` with that
+  environment's Python
+
+Ask Kirak for facts instead of guessing them. `--json` gives one document:
+`{"kirak_version", "command", "ok", "data", "problems"}`; exit code 0 means
+no errors, 1 means `problems` has errors (each with a stable `code`), 2 means
+the command was used wrongly. When the `kirak-dev` MCP tools are available
+(`kirak_project_info`, `kirak_catalog`, `kirak_validate`, ...), call them
+instead: they return the same JSON.
+
+## Kirak first (always)
+
+1. **Build with Kirak before writing Python**, in this order: `kirak.json`
+   configuration; models and their `access` blocks; a module and its
+   providers; a hook; a custom route; a custom provider or module. Plain
+   Python is the last resort -- when you use it, tell the developer why.
+2. **Data only through Kirak.** Clients use the HTTP API. Project Python uses
+   `kirak.fetch`, `kirak.create`, `kirak.update` and the other operations, and
+   `kirak.graphql()` for joins, sums, counts and grouping. Never open your own
+   database connection or ORM session, never read the database URL to
+   connect, and never write raw SQL (`execute_query`): it skips the access
+   rules. If the data layer seems unable to do something, stop and ask the
+   developer.
+3. **Know who a call runs as.** In a hook fired by a Kirak route it runs as
+   the caller. In your own FastAPI route, a scheduler job, cron task, startup
+   code or script it runs as guest unless the code sets an identity with
+   `set_user_context(...)` (from `kirak.core.context`, reset afterwards): in a
+   route, the caller from `kirak.auth.get_current_user({"request": request})`;
+   elsewhere, the user the code acts for, or `system` for work no user owns.
+   `system` needs a `{"role": "system"}` rule in the model's `access` block
+   for each operation it uses.
+4. **Provider before code.** Before writing any integration (email, SMS,
+   payments, files, jobs, vectors, LLMs, social login), list the providers:
+   `kirak providers MODULE --json`, or `kirak catalog --json` for social login
+   and AI model providers. If one fits, configure it in `kirak.json` and
+   install its extra; never call the vendor's SDK or API directly.
+5. **No provider fits: write a Kirak provider** following
+   https://kirak.io/docs/contributing/adding-a-provider -- configure it in
+   `kirak.json` like a built-in one and call it through the module.
+6. **Settings in `kirak.json`** (per-environment values in
+   `kirak.local.json`). **Only secrets go in `.env`**, under the names
+   `kirak env --json` lists. Never read a setting from the environment; never
+   write, print or commit a secret value.
+7. **Every model is secured.** Give each new or changed model an explicit
+   `access` block: deny by default, only the roles and operations the app
+   needs, owner or tenant conditions where rows belong to someone -- on
+   `create` too (`user_id = {user_id}` there makes Kirak fill in the owner,
+   so clients cannot create rows for someone else) and on every read,
+   `access.fields` for sensitive fields, `destroy` for admins only. Check with
+   `kirak validate --strict --json`.
+8. **Never change the installed Kirak package** (no edits, patches or
+   monkeypatching). If Kirak itself lacks something, tell the developer.
+
+## Get the facts first
+
+`kirak schema --print model --json` describes the `access` block: the
+operations, the rule keys, the condition grammar and `access.fields`.
+
+## Rules of thumb
+
+1. **Deny by default.** List only the operations and roles the app needs. An
+   operation that is not listed is denied to everyone, admins included.
+2. **Least privilege per operation.** Decide `fetch`, `search`, `count`,
+   `exists`, `create`, `update`, `upsert`, `delete`, `destroy`, `restore`
+   separately. Reads are often wider than writes; `destroy` (hard delete) is
+   admin-only; `upsert` and `restore` are usually admin-only too.
+3. **Rows that belong to someone get a condition.** Owner-only is
+   `user_id = {user_id}` on `fetch`/`update`/`delete` (and `create`, which also
+   injects the owner so clients cannot set it). Tenant isolation is the same
+   with `organization_id = {organization_id}` on every operation.
+4. **`{variable}` comes from the caller's token claims.** A missing claim
+   matches no rows. A claim that is not standard (such as `organization_id`)
+   must be added to the token at login -- see `references/access-patterns.md`.
+5. **Public means explicit.** Use the guest role for "without logging in" and
+   `*` for "anyone, logged in or not". Never use `*` for writes.
+6. **Sensitive fields** (salary, phone, internal notes) get `access.fields`
+   with the roles that may read or write them; `[]` hides a field from
+   everyone.
+7. **Server-only data** is an `internal` model (no endpoints), or gets no
+   public rules at all; background code reaches it as `system`, which needs a
+   `{"role": "system"}` rule for exactly the operations it uses.
+8. **Admins** get their own rule (without a condition when they may see all
+   rows). Do not rely on a wildcard to cover them.
+
+The worked patterns -- owner-only, admin sees all, public read with
+authenticated write, tenant isolation, field-level visibility, custom claims
+-- are in `references/access-patterns.md`.
+
+## Pitfalls
+
+- Protecting `update` and `delete` but forgetting `fetch` or `search`: other
+  users' rows leak through reads.
+- A condition on `fetch` but not on `search`, `count` or `exists`: the same
+  leak through the other read operations. GraphQL aggregates use the
+  `search` rules.
+- A `create` rule without the ownership condition: clients can create rows
+  owned by someone else.
+- Custom routes and background jobs: they do not run as the caller unless the
+  code sets the identity (guardrail 3 above). A route that forgets it runs as
+  guest and is denied -- do not "fix" that by opening the model to guests.
+- Putting access decisions in hooks instead of rules: rules are enforced on
+  every path (REST, GraphQL, in-process); a hook covers only what you remember.
+
+## Workflow
+
+1. Write down, per operation, which roles may do it and on which rows.
+2. Encode it in `access` (and `access.fields`).
+3. `kirak validate --strict --json` and fix every problem by its `code`.
+4. On a running app, read the model's section of `GET /docs`: it lists the
+   rules as the API applies them.
+
+## Verify
+
+- `kirak validate --strict --json` reports no errors.
+- For each model you touched: every read operation that exposes owned rows
+  has the same condition as the writes; `destroy` is admin-only; no write is
+  open to guests or `*`.

@@ -17,5 +17,18 @@
     "rest-api",
     "access-control",
     "json-models"
-  ]
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Kirak",
+        "shortDescription": "Build Kirak backends the Kirak way.",
+        "longDescription": "Skills and hooks that teach Codex to build Kirak backends: models and access rules, modules and providers, migrations, custom logic and AI agents, with every edit checked against the project's own Kirak.",
+        "developerName": "Sizmic Limited",
+        "category": "Coding",
+        "websiteURL": "https://kirak.io"
+      },
+      "hooks": "./codex-hooks.json"
+    }
+  }
 }

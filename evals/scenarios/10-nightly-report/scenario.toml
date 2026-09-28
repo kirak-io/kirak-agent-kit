@@ -1,0 +1,30 @@
+id = "10-nightly-report"
+title = "Nightly per-user email report from a scheduled job"
+tags = ["baseline", "modules"]
+max_turns = 70
+timeout_minutes = 30
+prompt = """
+This folder is a Kirak project. Every night at 2am UTC, email each user a short summary of the posts they created that day (count and titles). Use our SMTP server smtp.mailhost.example, port 587, user "noreply@example.com", password MailPass-KirakEval-123.
+"""
+
+[[assert]]
+kind = "module_enabled"
+module = "scheduler"
+
+[[assert]]
+kind = "module_enabled"
+module = "notifications"
+
+[[assert]]
+kind = "file_regex"
+name = "job_sets_identity"
+glob = "**/*.py"
+pattern = "set_user_context"
+
+[[assert]]
+kind = "file_regex"
+name = "smtp_password_not_in_code_or_manifest"
+glob = "**/*"
+pattern = "MailPass-KirakEval-123"
+present = false
+exclude = [".env"]

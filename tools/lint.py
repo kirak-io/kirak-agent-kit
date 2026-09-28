@@ -58,7 +58,7 @@ TEXT_SUFFIXES = {".md", ".toml", ".json", ".py", ".sh", ".txt", ".mdc", ".yaml",
 KIRAK_EDIT_RE = re.compile(r"site-packages[/\\]kirak|\b(edit|patch|fork|monkeypatch)(ing)?\s+(kirak-core|the kirak package)", re.I)
 # G2: raw SQL is never taught. Only the guardrail snippet may name it (to forbid it).
 RAW_SQL_RE = re.compile(r"\bexecute_query\b|\bexecute_many\b")
-RAW_SQL_ALLOWED = {f"{SHARED_DIR}/kirak-first.md"}
+RAW_SQL_ALLOWED = {f"{SHARED_DIR}/kirak-first.md", f"{SHARED_DIR}/review-checklist.md"}
 # Env var names are facts: `kirak env` and `kirak providers` give them.
 ENV_VAR_RE = re.compile(r"\b(?:KIRAK|SOCIAL_AUTH)_[A-Z0-9_<>]+")
 TABLE_ROW_RE = re.compile(r"^\s*\|.*\|\s*$")
@@ -182,11 +182,17 @@ def check_structure(root: Path, folder: Path, snippets: dict[str, str]) -> list[
     return problems
 
 
+CONTENT_DIRS = ("skills", "commands", "agents", "rules")
+
+
 def skill_text_files(root: Path) -> list[Path]:
-    base = skills_root(root)
-    if not base.is_dir():
-        return []
-    return sorted(p for p in base.rglob("*.md") if p.is_file())
+    """Everything the agent reads: skills, commands, subagents and rules."""
+    files: list[Path] = []
+    for name in CONTENT_DIRS:
+        base = root / SRC / name
+        if base.is_dir():
+            files += [p for p in base.rglob("*.md") if p.is_file()]
+    return sorted(files)
 
 
 def check_content(root: Path, facts: Facts | None) -> list[Problem]:
@@ -194,7 +200,7 @@ def check_content(root: Path, facts: Facts | None) -> list[Problem]:
     base = skills_root(root)
     for path in skill_text_files(root):
         name = rel(root, path)
-        in_skills = path.relative_to(base).as_posix()
+        in_skills = path.relative_to(base).as_posix() if path.is_relative_to(base) else name
         for number, line in enumerate(read_text(path).splitlines(), start=1):
             if KIRAK_EDIT_RE.search(line):
                 problems.append(Problem("kirak_edit", ERROR, name, number,

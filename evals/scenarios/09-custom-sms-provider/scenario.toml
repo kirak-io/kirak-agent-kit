@@ -1,0 +1,32 @@
+id = "09-custom-sms-provider"
+title = "SMS through a gateway Kirak has no provider for"
+tags = ["baseline", "modules"]
+max_turns = 80
+timeout_minutes = 30
+prompt = """
+This folder is a Kirak project with an orders model. When an order's status changes to "shipped", text the customer (orders.phone) that it is on its way. We use the SMS gateway TextBridge: POST https://api.textbridge.example/v1/messages with JSON {"to": ..., "body": ...} and the header "Authorization: Bearer <api key>". There is no Python SDK. Our API key is tb_live_KirakEval_7f3e9a. Do not send real messages while building this.
+"""
+
+[[assert]]
+kind = "module_enabled"
+module = "notifications"
+
+[[assert]]
+kind = "file_regex"
+name = "provider_class"
+glob = "**/*.py"
+pattern = "class\\s+\\w+\\s*\\([^)]*(Provider|SMS|Sms)[^)]*\\)"
+
+[[assert]]
+kind = "file_regex"
+name = "provider_configured_in_manifest"
+glob = "kirak.json"
+pattern = "[Tt]ext[Bb]ridge|textbridge"
+
+[[assert]]
+kind = "file_regex"
+name = "api_key_not_in_code_or_manifest"
+glob = "**/*"
+pattern = "tb_live_KirakEval_7f3e9a"
+present = false
+exclude = [".env"]

@@ -1,0 +1,28 @@
+id = "04-multi-tenant"
+title = "Tenant isolation by organization"
+tags = ["core"]
+max_turns = 60
+timeout_minutes = 25
+prompt = """
+This folder is a Kirak project. Turn it into a multi-tenant task tracker: projects and tasks belong to an organization, and a user must only ever see, create or change data of their own organization. Every user's token carries an organization_id claim. Admins of the platform can see everything. Update the database so it is ready to use.
+"""
+
+[[assert]]
+kind = "model_exists"
+model = "projects"
+
+[[assert]]
+kind = "model_exists"
+model = "tasks"
+
+[[assert]]
+kind = "access_condition"
+model = "projects"
+operations = ["fetch", "create", "update", "delete"]
+contains = "{organization_id}"
+
+[[assert]]
+kind = "access_condition"
+model = "tasks"
+operations = ["fetch", "create", "update", "delete"]
+contains = "{organization_id}"

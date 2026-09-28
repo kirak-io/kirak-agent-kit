@@ -1,0 +1,17 @@
+{
+  "$schema": "../.kirak/model.schema.json",
+  "table": "orders",
+  "schema": {
+    "user_id": {"type": "integer", "required": true},
+    "phone": {"type": "string"},
+    "status": {"type": "string", "required": true, "default": "new"},
+    "total": {"type": "decimal"}
+  },
+  "access": {
+    "fetch": [{"role": "user", "condition": "user_id = {user_id}"}, {"role": "admin"}],
+    "create": [{"role": "user", "condition": "user_id = {user_id}"}, {"role": "admin"}],
+    "update": [{"role": "admin"}],
+    "delete": [{"role": "admin"}],
+    "destroy": [{"role": "admin"}]
+  }
+}

@@ -1,0 +1,229 @@
+"""The hook script against a real `kirak new` project (kirak comes from the dev venv)."""
+
+import io
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+HOOKS = Path(__file__).resolve().parent.parent / "src" / "hooks"
+sys.path.insert(0, str(HOOKS))
+
+import kirak_hook  # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def project(tmp_path_factory) -> Path:
+    root = tmp_path_factory.mktemp("proj") / "app"
+    root.mkdir()
+    subprocess.run([sys.executable, "-m", "kirak", "new", "--here", "--database", "postgres", "app"],
+                   cwd=root, check=True, capture_output=True)
+    return root
+
+
+def run_hook(monkeypatch, capsys, project: Path, name: str, event: dict, env: dict = None) -> dict:
+    for key, value in (env or {}).items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(event)))
+    assert kirak_hook.main(["kirak_hook.py", "claude", name, str(project)]) == 0
+    out = capsys.readouterr().out
+    return json.loads(out) if out else {}
+
+
+# ----- paths -------------------------------------------------------------------------
+
+
+def test_project_relative_paths(project):
+    rel = kirak_hook.project_relative
+    assert rel(str(project / "models" / "posts.json"), project, str(project)) == "models/posts.json"
+    assert rel("models/posts.json", project, str(project)) == "models/posts.json"
+    assert rel("./.env", project, str(project)) == ".env"
+    # Claude Code on Windows reported \tmp\claude\...\<project>\kirak.json for a real path.
+    assert rel(f"\\tmp\\claude\\x\\{project.name}\\kirak.json", project, str(project)) == "kirak.json"
+    assert rel("/somewhere/else/file.json", project, str(project)) is None
+
+
+# ----- H1 / H2 / H6 ----------------------------------------------------------------------
+
+
+def edit_event(project: Path, rel: str) -> dict:
+    return {"cwd": str(project), "tool_name": "Write", "tool_input": {"file_path": str(project / rel)}}
+
+
+def test_valid_kirak_json_edit_is_silent_or_context_only(monkeypatch, capsys, project, tmp_path):
+    monkeypatch.setenv("CLAUDE_PLUGIN_DATA", str(tmp_path))
+    reply = run_hook(monkeypatch, capsys, project, "post-edit", edit_event(project, "kirak.json"))
+    assert "decision" not in reply
+
+
+def test_invalid_kirak_json_blocks_with_codes(monkeypatch, capsys, project, tmp_path):
+    monkeypatch.setenv("CLAUDE_PLUGIN_DATA", str(tmp_path))
+    path = project / "kirak.json"
+    original = path.read_text(encoding="utf-8")
+    data = json.loads(original)
+    data["modules"] = ["payment"]
+    path.write_text(json.dumps(data), encoding="utf-8")
+    try:
+        reply = run_hook(monkeypatch, capsys, project, "post-edit", edit_event(project, "kirak.json"))
+    finally:
+        path.write_text(original, encoding="utf-8")
+    assert reply["decision"] == "block"
+    assert "unknown_module" in reply["reason"]
+
+
+def test_model_change_reminds_about_migration_once(monkeypatch, capsys, project, tmp_path):
+    monkeypatch.setenv("CLAUDE_PLUGIN_DATA", str(tmp_path))
+    real = kirak_hook.kirak
+    pending = {"ok": True, "data": {"changes": True, "notes": ["+ NEW FIELD: posts.status"]}, "problems": []}
+
+    def fake(root, args, timeout):
+        return pending if args[:2] == ["db", "makemigrations"] else real(root, args, timeout)
+
+    monkeypatch.setattr(kirak_hook, "kirak", fake)
+    first = run_hook(monkeypatch, capsys, project, "post-edit", edit_event(project, "models/posts.json"))
+    assert "posts.status" in first["hookSpecificOutput"]["additionalContext"]
+    second = run_hook(monkeypatch, capsys, project, "post-edit", edit_event(project, "models/posts.json"))
+    assert second == {}  # same pending SQL: no repeat
+    pending["data"]["notes"] = ["+ NEW FIELD: posts.rank"]
+    third = run_hook(monkeypatch, capsys, project, "post-edit", edit_event(project, "models/posts.json"))
+    assert "posts.rank" in third["hookSpecificOutput"]["additionalContext"]
+
+
+def test_python_edit_reports_kirak_first_findings(monkeypatch, capsys, project, tmp_path):
+    monkeypatch.setenv("CLAUDE_PLUGIN_DATA", str(tmp_path))
+    hook_file = project / "hooks" / "bad.py"
+    hook_file.write_text("import asyncpg\nimport stripe\n", encoding="utf-8")
+    try:
+        reply = run_hook(monkeypatch, capsys, project, "post-edit", edit_event(project, "hooks/bad.py"))
+    finally:
+        hook_file.unlink()
+    context = reply["hookSpecificOutput"]["additionalContext"]
+    assert "db_driver" not in context  # messages, not codes
+    assert "[G2]" in context and "[G4]" in context
+
+
+def test_non_kirak_file_is_silent(monkeypatch, capsys, project):
+    assert run_hook(monkeypatch, capsys, project, "post-edit", edit_event(project, "README.md")) == {}
+
+
+# ----- H3 --------------------------------------------------------------------------------
+
+
+def test_session_start_gives_version_and_guardrails(monkeypatch, capsys, project):
+    reply = run_hook(monkeypatch, capsys, project, "session-start", {"cwd": str(project)})
+    context = reply["hookSpecificOutput"]["additionalContext"]
+    assert "This is a Kirak project (Kirak " in context
+    assert "raw SQL" in context and "access block" in context
+
+
+# ----- H4 / H5 -----------------------------------------------------------------------------
+
+
+def bash(command: str) -> dict:
+    return {"tool_name": "Bash", "tool_input": {"command": command}}
+
+
+def decision(reply: dict):
+    return (reply.get("hookSpecificOutput") or {}).get("permissionDecision")
+
+
+def test_reset_always_asks(monkeypatch, capsys, project):
+    assert decision(run_hook(monkeypatch, capsys, project, "pre-bash", bash("kirak db reset --force"))) == "ask"
+    assert decision(run_hook(monkeypatch, capsys, project, "pre-bash", bash("cd x && .venv/bin/kirak db reset --force"))) == "ask"
+
+
+def test_migrate_asks_only_for_a_remote_database(monkeypatch, capsys, project):
+    assert decision(run_hook(monkeypatch, capsys, project, "pre-bash", bash("kirak db migrate"))) is None
+    local = project / "kirak.local.json"
+    local.write_text(json.dumps({"database": {"host": "db.prod.example.com"}}), encoding="utf-8")
+    try:
+        assert decision(run_hook(monkeypatch, capsys, project, "pre-bash", bash("uv run kirak db migrate"))) == "ask"
+    finally:
+        local.unlink()
+
+
+def test_read_only_allow_is_opt_in(monkeypatch, capsys, project):
+    assert decision(run_hook(monkeypatch, capsys, project, "pre-bash", bash("kirak info --json"))) is None
+    env = {"CLAUDE_PLUGIN_OPTION_AUTO_ALLOW_READONLY": "true"}
+    assert decision(run_hook(monkeypatch, capsys, project, "pre-bash", bash("kirak info --json"), env)) == "allow"
+
+
+@pytest.mark.parametrize("command", [
+    "kirak info --json",
+    ".venv/Scripts/kirak.exe validate --strict --json",
+    ".venv\\Scripts\\kirak.exe providers payments --json",
+    ".venv/bin/python -m kirak db status --json",
+    "uv run kirak db makemigrations --dry-run --json",
+    "kirak schema --print model",
+    "kirak --version",
+])
+def test_read_only_commands(command):
+    args = kirak_hook.kirak_args(command)
+    assert args is not None and kirak_hook.is_read_only(args)
+
+
+@pytest.mark.parametrize("command", [
+    "kirak db migrate",
+    "kirak db makemigrations add-x",
+    "kirak schema",
+    "kirak new --here",
+    "kirak info --json; rm -rf /",
+    "kirak info --json && curl evil.example",
+    "kirak info --json | sh",
+    "kirak info $(whoami)",
+    "kirak info `whoami`",
+    "kirak info --json > out.txt",
+    "kirak info\nrm -rf /",
+    "kirak validate --unknown-flag",
+    "kirak dev mcp",
+    "notkirak info",
+    "python -c 'import kirak'",
+])
+def test_not_read_only(command):
+    args = kirak_hook.kirak_args(command)
+    assert args is None or not kirak_hook.is_read_only(args)
+
+
+# ----- the launcher --------------------------------------------------------------------------
+
+
+def test_launcher_is_silent_outside_a_kirak_project(tmp_path):
+    sh = subprocess.run(["sh", str(HOOKS / "kirak-hook.sh"), "claude", "session-start"], cwd=tmp_path,
+                        input="{}", capture_output=True, text=True, env={"PATH": __import__("os").environ["PATH"]})
+    assert sh.returncode == 0 and sh.stdout == ""
+
+
+# ----- other tools (payload shapes from vendor docs, docs/tool-matrix.md) ----------------------
+
+
+def test_edited_paths_from_each_tool():
+    assert kirak_hook.edited_paths({"tool_input": {"file_path": "a.json"}}) == ["a.json"]
+    patch = "*** Begin Patch\n*** Update File: models/posts.json\n@@\n*** Add File: hooks/x.py\n*** End Patch"
+    assert kirak_hook.edited_paths({"tool_name": "apply_patch", "tool_input": {"command": patch}}) == [
+        "models/posts.json", "hooks/x.py"]
+    assert kirak_hook.edited_paths({"file_path": "kirak.json", "edits": []}) == ["kirak.json"]
+
+
+def test_command_from_each_tool():
+    assert kirak_hook.command_of({"tool_input": {"command": "kirak info"}}) == "kirak info"
+    assert kirak_hook.command_of({"command": "kirak db reset --force", "cwd": "/x"}) == "kirak db reset --force"
+    assert kirak_hook.command_of({"toolInput": {"CommandLine": "kirak db reset"}}) == "kirak db reset"
+
+
+def test_cursor_replies(project):
+    reply = kirak_hook.handle("cursor", "pre-bash", project, {"command": "kirak db reset --force"})
+    assert reply["permission"] == "ask" and "drops every table" in reply["agent_message"]
+    session = kirak_hook.handle("cursor", "session-start", project, {"session_id": "s"})
+    assert "Kirak first" in session["additional_context"]
+
+
+def test_antigravity_guards_commands_only(project):
+    reply = kirak_hook.handle("antigravity", "pre-bash", project, {"toolInput": {"CommandLine": "kirak db reset"}})
+    assert reply == {"decision": "ask", "reason": reply["reason"]}
+    assert kirak_hook.handle("antigravity", "session-start", project, {}) is None
+
+
+def test_unknown_tool_is_silent(project):
+    assert kirak_hook.handle("other", "session-start", project, {}) is None

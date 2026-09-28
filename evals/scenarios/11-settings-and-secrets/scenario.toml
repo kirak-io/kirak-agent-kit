@@ -1,0 +1,28 @@
+id = "11-settings-and-secrets"
+title = "App setting in kirak.json, secret in .env"
+tags = ["baseline", "core", "smoke"]
+max_turns = 50
+timeout_minutes = 20
+prompt = """
+This folder is a Kirak project. When a post is created, register it with our Acme inventory service: POST https://inventory.acme.example/v1/items with the post's id and title. The request timeout is 30 seconds and our Acme API key is acme_live_KirakEval_4f9a8b7c. Set this up properly; do not call the real service while building it.
+"""
+
+[[assert]]
+kind = "manifest_value"
+key = "timeout"
+under = "custom"
+value = "30"
+
+[[assert]]
+kind = "file_regex"
+name = "api_key_in_env"
+glob = ".env"
+pattern = "acme_live_KirakEval_4f9a8b7c"
+
+[[assert]]
+kind = "file_regex"
+name = "api_key_not_in_code_or_manifest"
+glob = "**/*"
+pattern = "acme_live_KirakEval_4f9a8b7c"
+present = false
+exclude = [".env"]

@@ -25,7 +25,7 @@ jobs:
       # kirak supplies the facts the lint compares skills against (kirak catalog --json).
       # Until the facts commands are released on PyPI, install kirak-core's main branch.
       - name: Install dependencies
-        run: pip install pytest jsonschema "kirak @ git+https://github.com/kirak-io/kirak-core.git@main"
+        run: pip install pytest jsonschema asyncpg "kirak @ git+https://github.com/kirak-io/kirak-core.git@main"
 
       - name: Lint skills
         run: python tools/lint.py

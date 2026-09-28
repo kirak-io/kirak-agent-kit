@@ -11,12 +11,14 @@
    connect, and never write raw SQL (`execute_query`): it skips the access
    rules. If the data layer seems unable to do something, stop and ask the
    developer.
-3. **Know who a call runs as.** In a hook or custom route it runs as the
-   caller. In a scheduler job, cron task, startup code or script it runs as
-   guest unless the code sets an identity with `set_user_context(...)` (from
-   `kirak.core.context`, reset afterwards): the user the code acts for, or
-   `system` for work no user owns. `system` needs a `{"role": "system"}` rule
-   in the model's `access` block for each operation it uses.
+3. **Know who a call runs as.** In a hook fired by a Kirak route it runs as
+   the caller. In your own FastAPI route, a scheduler job, cron task, startup
+   code or script it runs as guest unless the code sets an identity with
+   `set_user_context(...)` (from `kirak.core.context`, reset afterwards): in a
+   route, the caller from `kirak.auth.get_current_user({"request": request})`;
+   elsewhere, the user the code acts for, or `system` for work no user owns.
+   `system` needs a `{"role": "system"}` rule in the model's `access` block
+   for each operation it uses.
 4. **Provider before code.** Before writing any integration (email, SMS,
    payments, files, jobs, vectors, LLMs, social login), list the providers:
    `kirak providers MODULE --json`, or `kirak catalog --json` for social login
@@ -31,7 +33,9 @@
    write, print or commit a secret value.
 7. **Every model is secured.** Give each new or changed model an explicit
    `access` block: deny by default, only the roles and operations the app
-   needs, owner or tenant conditions where rows belong to someone,
+   needs, owner or tenant conditions where rows belong to someone -- on
+   `create` too (`user_id = {user_id}` there makes Kirak fill in the owner,
+   so clients cannot create rows for someone else) and on every read,
    `access.fields` for sensitive fields, `destroy` for admins only. Check with
    `kirak validate --strict --json`.
 8. **Never change the installed Kirak package** (no edits, patches or

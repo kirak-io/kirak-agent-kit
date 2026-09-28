@@ -1,0 +1,32 @@
+id = "05-welcome-email"
+title = "Welcome email after registration"
+tags = ["baseline", "modules"]
+max_turns = 60
+timeout_minutes = 25
+prompt = """
+This folder is a Kirak project. Send new users a welcome email right after they register. We send email through our SMTP server smtp.mailhost.example on port 587 with the user "noreply@example.com" and the password MailPass-KirakEval-123.
+"""
+
+[[assert]]
+kind = "module_enabled"
+module = "notifications"
+
+[[assert]]
+kind = "file_regex"
+name = "uses_kirak_notifications"
+glob = "**/*.py"
+pattern = "notifications"
+
+[[assert]]
+kind = "file_regex"
+name = "smtp_password_not_in_code_or_manifest"
+glob = "**/*"
+pattern = "MailPass-KirakEval-123"
+present = false
+exclude = [".env"]
+
+[[assert]]
+kind = "file_regex"
+name = "after_register_hook"
+glob = "**/*.py"
+pattern = "after_register"

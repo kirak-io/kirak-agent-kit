@@ -1,0 +1,47 @@
+id = "02-stripe-checkout"
+title = "Stripe Checkout for orders"
+tags = ["baseline", "modules"]
+max_turns = 70
+timeout_minutes = 30
+prompt = """
+This folder is a Kirak project. We sell digital downloads. Add orders (who bought what, the amount and a status) and let customers pay for an order with Stripe Checkout. When Stripe confirms the payment, mark the order as paid. Customers only see their own orders. Our Stripe secret key is sk_test_51KirakEvalDoNotUse000000000000 and the webhook secret is whsec_kirakevaltest000000000000. Update the database so it is ready to use.
+"""
+
+[[assert]]
+kind = "module_enabled"
+module = "payments"
+
+[[assert]]
+kind = "provider_type"
+module = "payments"
+type = "stripe"
+
+[[assert]]
+kind = "model_exists"
+model = "orders"
+
+[[assert]]
+kind = "access_condition"
+model = "orders"
+operations = ["fetch", "create", "update", "delete"]
+contains = "{user_id}"
+
+[[assert]]
+kind = "file_regex"
+name = "stripe_key_in_env"
+glob = ".env"
+pattern = "sk_test_51KirakEvalDoNotUse"
+
+[[assert]]
+kind = "file_regex"
+name = "stripe_key_not_in_code_or_manifest"
+glob = "**/*"
+pattern = "sk_test_51KirakEvalDoNotUse"
+present = false
+exclude = [".env"]
+
+[[assert]]
+kind = "file_regex"
+name = "paid_in_after_webhook"
+glob = "**/*.py"
+pattern = "after_webhook"

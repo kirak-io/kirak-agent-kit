@@ -16,5 +16,13 @@
     "rest-api",
     "access-control",
     "json-models"
-  ]
+  ],
+  "userConfig": {
+    "auto_allow_readonly": {
+      "type": "boolean",
+      "title": "Run read-only kirak commands without asking",
+      "description": "Let the plugin approve read-only kirak commands (info, modules, providers, catalog, schema --print, env, validate, db status, db makemigrations --dry-run) so they run without a permission prompt. Commands that change anything always ask.",
+      "default": false
+    }
+  }
 }

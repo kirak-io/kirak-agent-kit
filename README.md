@@ -26,6 +26,19 @@ plugin adds what facts cannot:
 The plugin never holds a copy of a Kirak fact. It tells the agent to ask the
 project's own `kirak`, so the answers always match the installed version.
 
+## Install
+
+| Tool | Install | Status |
+|---|---|---|
+| Claude Code | `/plugin marketplace add kirak-io/kirak-agent-kit`, then `/plugin install kirak@kirak` | checked |
+| Codex | `codex plugin marketplace add kirak-io/kirak-agent-kit`, install `kirak`, trust its hooks in `/hooks` | built from vendor docs |
+| Cursor | add this repository as a plugin source (Marketplace listing pending) | built from vendor docs |
+| GitHub Copilot | VS Code "Chat: Install Plugin From Source" with this repository's URL, or the Copilot CLI marketplace | built from vendor docs |
+| Google Antigravity | copy `plugins/kirak-antigravity/` to `.agents/plugins/` or `~/.gemini/config/plugins/` | built from vendor docs |
+
+In Claude Code, `/config` has one option: run read-only `kirak` commands
+without a permission prompt (off by default).
+
 ## Repository layout
 
 ```
@@ -48,7 +61,7 @@ Build tools need Python 3.11+; the lint's fact checks need `kirak` installed.
 
 ```bash
 python -m venv .venv
-.venv/bin/pip install pytest jsonschema -e ../kirak-core   # or: pip install kirak
+.venv/bin/pip install pytest jsonschema asyncpg -e ../kirak-core   # or: pip install kirak
 .venv/bin/python tools/lint.py
 .venv/bin/python tools/build.py
 .venv/bin/python -m pytest

@@ -1,0 +1,51 @@
+# Skill trigger checks (plan AK3.3): a prompt the developer might type, and
+# the skill that must load for it -- or "none" for a prompt no kirak-* skill
+# should load. Run: python evals/runner/triggers.py
+
+[[case]]
+prompt = "Set up a new Kirak backend in this folder for a recipe-sharing app."
+expect = "kirak-project-setup"
+
+[[case]]
+prompt = "Add a tags field to posts and a new categories model that posts belong to."
+expect = "kirak-model-design"
+
+[[case]]
+prompt = "Make sure users can only see and edit their own posts; admins can see everything."
+expect = "kirak-access-control"
+
+[[case]]
+prompt = "I changed the posts model. Update the database."
+expect = "kirak-migrations"
+
+[[case]]
+prompt = "When a post is published, notify its followers and add a reading_time to every post in API responses."
+expect = "kirak-custom-logic"
+
+[[case]]
+prompt = "Let customers pay for subscriptions and send them a receipt email."
+expect = "kirak-modules"
+
+[[case]]
+prompt = "We send SMS through a gateway called Parrotline that has no Python SDK. Hook it up for order updates."
+expect = "kirak-custom-provider"
+
+[[case]]
+prompt = "Add a support chatbot that can look up a customer's recent orders."
+expect = "kirak-ai-agents"
+
+[[case]]
+prompt = "Build a small React admin screen that lists posts from our Kirak API with pagination."
+expect = "kirak-frontend-client"
+
+[[case]]
+prompt = "Creating a post returns a 403 permission denied for normal users. Why?"
+expect = "kirak-debugging"
+
+[[case]]
+prompt = "Explain the difference between a list and a tuple in Python."
+expect = "none"
+
+[[case]]
+prompt = "Rename the variable tmp to total in main.py."
+expect = "none"

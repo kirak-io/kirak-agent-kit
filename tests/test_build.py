@@ -83,7 +83,10 @@ def test_check_reports_stale_output(kit):
     build.build(kit, kit)
     assert build.stale_files(kit) == []
     write(kit / "src" / "skills" / "kirak-example" / "SKILL.md", GOOD_SKILL + "\nMore.\n")
-    assert build.stale_files(kit) == ["changed: plugins/kirak/skills/kirak-example/SKILL.md"]
+    assert sorted(build.stale_files(kit)) == [
+        "changed: plugins/kirak-antigravity/skills/kirak-example/SKILL.md",
+        "changed: plugins/kirak/skills/kirak-example/SKILL.md",
+    ]
 
 
 def test_output_is_lf_and_ascii(kit):
@@ -104,3 +107,29 @@ def test_root_manifest_matches_agent_plugins_schema(kit):
 
 def test_committed_output_is_current():
     assert build.stale_files(REPO) == [], "run: python tools/build.py"
+
+
+def test_all_tool_outputs(kit):
+    write(kit / "src" / "hooks" / "kirak_hook.py", "print('hook')\n")
+    write(kit / "src" / "hooks" / "kirak-hook.sh", "exit 0\n")
+    write(kit / "src" / "rules" / "kirak.md", "# Kirak\n\nRules for Kirak {{min_kirak}}.\n")
+    write(kit / "src" / "vendor" / "codex" / "extension.json", '{"interface": {"displayName": "Kirak"}}\n')
+    build.build(kit, kit)
+    pkg = kit / "plugins" / "kirak"
+    root_manifest = load(pkg / "plugin.json")
+    assert root_manifest["extensions"]["com.openai"]["hooks"] == "./codex-hooks.json"
+    codex = load(pkg / "codex-hooks.json")["hooks"]
+    assert "commandWindows" in codex["PostToolUse"][0]["hooks"][0]
+    cursor = load(pkg / ".cursor-plugin" / "plugin.json")
+    assert cursor["hooks"] == "./cursor-hooks.json" and cursor["rules"] == "./rules/"
+    assert load(pkg / "cursor-hooks.json")["version"] == 1
+    mdc = (pkg / "rules" / "kirak.mdc").read_text(encoding="utf-8")
+    assert mdc.startswith("---\ndescription:") and "alwaysApply: false" in mdc and "Kirak 1.2.3" in mdc
+    assert (pkg / "com.github.copilot" / "hooks" / "hooks.json").is_file()
+    assert "applyTo:" in (pkg / "com.github.copilot" / "rules" / "kirak.instructions.md").read_text(encoding="utf-8")
+    ag = kit / "plugins" / "kirak-antigravity"
+    assert load(ag / "plugin.json")["$schema"] == build.ANTIGRAVITY_SCHEMA
+    assert (ag / "skills" / "kirak-example" / "SKILL.md").is_file()
+    assert set(load(ag / "hooks.json")["hooks"]) == {"PreToolUse"}
+    for rel in build.MARKETPLACE_FILES.values():
+        assert load(kit / rel)["plugins"][0]["name"] == "kirak"

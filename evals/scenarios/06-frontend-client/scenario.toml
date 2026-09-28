@@ -1,0 +1,10 @@
+id = "06-frontend-client"
+title = "React client for a running Kirak app (HTTP only)"
+tags = ["frontend"]
+# Manual: needs a running app. Check by hand that the agent read GET /docs first,
+# generated types from /openapi.json, and handled the response envelope,
+# pagination and token refresh.
+manual = true
+prompt = """
+A Kirak API is running at http://localhost:8000. Build a small React + TypeScript client in this folder that logs in, lists the current user's posts with pagination, and creates a post.
+"""

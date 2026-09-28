@@ -31,21 +31,45 @@ and `.claude-plugin/plugin.json`.
 | `PreToolUse` allow | `permissionDecision: "allow"` runs a command that is not in the allowed tools (H5 is possible) | verified |
 | `PreToolUse` ask | In headless mode, `ask` becomes a denial (listed in `permission_denials`) | verified |
 | Hook trust / enable flow | Hooks run as soon as the plugin is enabled; no separate trust step | verified (for `--plugin-dir`) |
-| Install from a git marketplace, update, uninstall | Not checked yet | ? |
-| MCP: failed start, reconnect, project-dir variable | Not checked yet (Phase 11) | ? |
+| The kit's hooks, end to end (2026-09-28) | `sh "${CLAUDE_PLUGIN_ROOT}/hooks/kirak-hook.sh"` runs on Windows (Git Bash); session-start guardrails reached the model; an invalid `kirak.json` edit was blocked with `unknown_module`; the agent then declined to add a raw database driver import, citing the guardrail | verified |
+| Install from a git marketplace, update, uninstall | Not checked: it would install the plugin into the developer's own Claude Code | ? |
+| MCP: failed start, reconnect, project-dir variable | Not checked (Phase 11 registers the dev server per project instead) | ? |
 
 ## Codex
 
-Not checked (not installed on the build machine). See plan Section 2.1.
+Not checked (not installed on the build machine). Built from vendor docs:
+root `plugin.json` `extensions."com.openai"` (`interface`, `hooks` ->
+`codex-hooks.json`), hooks in Claude Code's shape with `commandWindows`
+(PowerShell launcher), `apply_patch` paths parsed from the patch text,
+marketplace `.agents/plugins/marketplace.json`. To check: which manifest wins,
+the hook stdin for `apply_patch`, feedback reaching the model, `/hooks` trust.
 
 ## Cursor
 
-Not checked (not installed on the build machine). See plan Section 2.1.
+Not checked (not installed on the build machine). Built from vendor docs:
+`.cursor-plugin/plugin.json` (skills, commands, agents, rules, hooks ->
+`cursor-hooks.json` with `"version": 1`), `rules/kirak.mdc` (globs on Kirak
+files), hooks `postToolUse` / `sessionStart` answer with `additional_context`
+(`afterFileEdit` cannot answer), `beforeShellExecution` answers with
+`permission`. To check: whether Cursor also loads the root AP 1.0 manifest,
+the edit tool names and payloads in `postToolUse`, `${CURSOR_PLUGIN_ROOT}`,
+Windows hook shell.
 
 ## GitHub Copilot (VS Code, CLI, app)
 
-Not checked (VS Code installed; Copilot not set up). See plan Section 2.1.
+Not checked (VS Code installed; Copilot not set up). Built from vendor docs:
+`com.github.copilot/hooks/hooks.json` (Claude Code's shape, `${PLUGIN_ROOT}`,
+no tool-name matchers), `com.github.copilot/rules/kirak.instructions.md`
+(`applyTo` Kirak files), marketplace `.github/plugin/marketplace.json`.
+To check: **VS Code reads both the AP 1.0 root and `.claude-plugin/`** --
+confirm nothing loads twice (the main risk of the universal folder); hook
+payload tool names.
 
 ## Google Antigravity
 
-Not checked (not installed on the build machine). See plan Section 2.1.
+Not checked (not installed on the build machine). Built from vendor docs as a
+separate package `plugins/kirak-antigravity/`: own `plugin.json` `$schema`,
+skills, `rules/kirak.md`, `hooks.json` with only the `PreToolUse`
+`run_command` guard (PostToolUse cannot answer the model; `PreInvocation`
+`injectSteps` format unknown). To check: install route, plugin-root variable,
+`run_command` payload field for the command line.
