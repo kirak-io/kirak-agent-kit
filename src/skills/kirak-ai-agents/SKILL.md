@@ -42,7 +42,12 @@ agent exactly as they protect it from the user.
      for an agent.
 4. **Parameters:** declare each native tool's `parameters` (JSON Schema) and
    type every custom tool's arguments, so the LLM passes validated values;
-   pin values the agent must not choose (an index name) in the schema.
+   pin values the agent must not choose (an index name) in the schema. Start
+   a native tool's `parameters` from the operation's `params` in
+   `kirak modules NAME --json`, keeping only what the agent needs. Operations
+   with `tool_safe: false` (webhooks, file uploads, browser redirect flows)
+   are not agent tools; give an agent a `destructive` one only with
+   `requires_confirmation`.
 5. **Who may call it:** set `access` deliberately; public (`Guest`) agents
    need a strict `rate_limit_per_minute` and a `max_budget_usd`.
 6. **Cost and loops:** set `max_turns` and `max_budget_usd`; add a reviewer

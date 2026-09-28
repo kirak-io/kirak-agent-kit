@@ -21,6 +21,9 @@ rules consistent -- which is why you never call a vendor SDK directly.
 - `kirak modules --json` -- every module, whether it is installed and enabled.
 - `kirak modules NAME --json` -- one module in full: its `kirak.json` section,
   operations, hook events and what each receives, provider kinds, API notes.
+  Each operation has its `params` (a JSON Schema: types, `required`, allowed
+  values, defaults), its `effect` (`read`, `write`, `destructive`) and
+  `providers` (the provider types that support it; `null` means all).
 - `kirak providers NAME --json` -- its providers: built-in, installed
   third-party, and not-yet-installed ones with an install hint.
 - `kirak providers NAME TYPE --json` -- one provider: settings (type, default,
@@ -56,8 +59,16 @@ rules consistent -- which is why you never call a vendor SDK directly.
 
 - From Python: the module on the facade (`kirak.notifications.send_email`,
   `kirak.payments.initiate_payment`, `kirak.storage.upload_image`,
-  `kirak.scheduler.enqueue`, ...). `kirak modules NAME --json` lists the
-  operations; the running app's `GET /docs` shows the module's endpoints.
+  `kirak.scheduler.enqueue`, ...), with one params dict. Build that dict from
+  the operation's `params` in `kirak modules NAME --json`, never from memory
+  or a vendor's API docs: send every `required` key with the declared type
+  (amounts are integers in the smallest currency unit). A key marked
+  `x-kirak-providers` is read only by those provider types; use it only when
+  the instance you call is one of them.
+- Check the operation's `providers` against the configured instance's type
+  before relying on it; an unsupported operation answers `NOT_SUPPORTED`.
+- The running app's `GET /docs` shows the module's endpoints with their body
+  fields, and `openapi.json` their request schemas.
 - React to module events with hooks (`@kirak.payments.hook("after_webhook")`,
   `@kirak.auth.hook("after_register")`), not by polling.
 - Payment webhooks are verified by the module; handle the provider-neutral

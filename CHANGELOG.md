@@ -37,3 +37,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Evals: scenario runner with code checks, a no-plugin baseline arm, rescoring,
   and skill trigger checks (`evals/README.md`).
 - `docs/tool-matrix.md`: what each tool supports; Claude Code checked hands-on.
+- `kirak-modules` and `kirak-ai-agents` read module operation parameters from
+  the catalog: a params dict (or a native tool's `parameters`) is built from
+  the operation's `params` in `kirak modules NAME --json` -- required keys,
+  types, provider-only keys (`x-kirak-providers`) -- and an operation's
+  `providers`, `effect` and `tool_safe` decide whether and how to call it.
