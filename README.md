@@ -1,0 +1,62 @@
+# Kirak Agent Kit
+
+Plugins that teach AI coding tools -- Claude Code, Codex, Cursor, GitHub
+Copilot and Google Antigravity -- to build [Kirak](https://kirak.io) backends
+the Kirak way.
+
+> Status: in development. Not published yet.
+
+## What it does
+
+A Kirak project already tells any coding agent the facts it needs: `kirak new`
+writes an `AGENTS.md`, and the project's `kirak` CLI answers with `--json`
+(modules, providers, settings, schemas, validation, migration previews). The
+plugin adds what facts cannot:
+
+- **Skills** -- how to design models and access rules, choose between
+  configuration, hooks, routes and modules, pick providers, run migrations and
+  build a frontend against `GET /docs`.
+- **Guardrails** -- Kirak first: data only through Kirak's model layer (never
+  raw SQL or an own database connection), a provider before any integration
+  code, settings in `kirak.json` and only secrets in `.env`, every model
+  secured with an `access` block.
+- **Hooks** (where the tool supports them) -- validate after every edit of a
+  Kirak file, remind about migrations, guard destructive commands.
+
+The plugin never holds a copy of a Kirak fact. It tells the agent to ask the
+project's own `kirak`, so the answers always match the installed version.
+
+## Repository layout
+
+```
+src/                  the single source
+  kit.toml            name, version, minimum Kirak version
+  skills/             one folder per skill; _shared/ holds snippets every skill includes
+  hooks/ commands/ agents/ rules/ vendor/<tool>/
+tools/
+  build.py            src/ -> plugins/ and the marketplace files
+  lint.py             content rules (no copied facts, Verify section, ASCII, ...)
+plugins/              GENERATED, committed -- what the tools install
+evals/                scenario tasks, run with and without the plugin
+docs/tool-matrix.md   what each coding tool supports, checked hands-on
+tests/
+```
+
+## Development
+
+Build tools need Python 3.11+; the lint's fact checks need `kirak` installed.
+
+```bash
+python -m venv .venv
+.venv/bin/pip install pytest jsonschema -e ../kirak-core   # or: pip install kirak
+.venv/bin/python tools/lint.py
+.venv/bin/python tools/build.py
+.venv/bin/python -m pytest
+```
+
+Edit `src/` only. `plugins/` and the marketplace files are generated; CI fails
+if they are not current (`python tools/build.py --check`).
+
+## License
+
+Apache 2.0. See [LICENSE.md](LICENSE.md).

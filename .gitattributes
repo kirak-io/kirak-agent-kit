@@ -1,0 +1,2 @@
+# Generated files are compared byte for byte (tools/build.py --check), so keep LF everywhere.
+* text=auto eol=lf

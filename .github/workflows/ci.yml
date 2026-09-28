@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Lint, build, test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      # kirak supplies the facts the lint compares skills against (kirak catalog --json).
+      # Until the facts commands are released on PyPI, install kirak-core's main branch.
+      - name: Install dependencies
+        run: pip install pytest jsonschema "kirak @ git+https://github.com/kirak-io/kirak-core.git@main"
+
+      - name: Lint skills
+        run: python tools/lint.py
+
+      - name: Generated output is current
+        run: python tools/build.py --check
+
+      - name: Tests
+        run: python -m pytest -q
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Claude Code validation (plugin and marketplace)
+        run: |
+          npm install -g @anthropic-ai/claude-code
+          claude plugin validate plugins/kirak
+          claude plugin validate .

@@ -1,0 +1,23 @@
+# The single source of the plugin's metadata. tools/build.py stamps it into every
+# manifest and marketplace file; nothing else holds a version or a name.
+
+[plugin]
+name = "kirak"
+version = "0.1.0"
+description = "Build Kirak backends the Kirak way: skills and hooks for designing models and access rules, choosing modules and providers, and checking every edit against the project's own Kirak."
+# First kirak-core release with the facts commands (plan AK0.8). Confirm the
+# number when that release is cut.
+min_kirak = "0.2.0"
+homepage = "https://kirak.io"
+repository = "https://github.com/kirak-io/kirak-agent-kit"
+license = "Apache-2.0"
+keywords = ["kirak", "fastapi", "backend", "rest-api", "access-control", "json-models"]
+
+[plugin.author]
+name = "Sizmic Limited"
+url = "https://kirak.io"
+
+[marketplace]
+name = "kirak"
+owner = "Sizmic Limited"
+description = "Kirak plugins for AI coding tools."

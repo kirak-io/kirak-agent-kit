@@ -1,0 +1,20 @@
+{
+  "name": "kirak",
+  "version": "0.1.0",
+  "description": "Build Kirak backends the Kirak way: skills and hooks for designing models and access rules, choosing modules and providers, and checking every edit against the project's own Kirak.",
+  "author": {
+    "name": "Sizmic Limited",
+    "url": "https://kirak.io"
+  },
+  "homepage": "https://kirak.io",
+  "repository": "https://github.com/kirak-io/kirak-agent-kit",
+  "license": "Apache-2.0",
+  "keywords": [
+    "kirak",
+    "fastapi",
+    "backend",
+    "rest-api",
+    "access-control",
+    "json-models"
+  ]
+}
