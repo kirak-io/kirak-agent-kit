@@ -91,6 +91,7 @@ authority; this map only points the way.
 | LLM prompts, AI agents with tools | `ai` |
 | embeddings, retrieval (RAG) | `vector` |
 | request metrics, errors, audit, AI run records | `monitoring` |
+| give AI agents (own or external) the API's operations as tools | `mcp`: one file per server in `mcp/`, checked by `kirak validate mcp` |
 
 ## 1. Find the module and its providers
 

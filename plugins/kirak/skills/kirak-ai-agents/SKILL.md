@@ -91,14 +91,15 @@ instead: they return the same JSON.
 3. **Tools: least privilege.** Give the agent only the tools its job needs;
    a tool the agent must not use is left out (no flag makes a listed tool
    safe). Two kinds:
-   - **Native tools** (`"Module.operation"`, e.g. `Vector.search`) call a
-     Kirak *module* operation. They resolve against modules, not models: a
-     model name there fails when the agent calls it.
-   - **Data in the app's models:** write a custom tool with
-     `@kirak.agent("<name>").tool` whose body calls the facade
-     (`kirak.fetch`, `kirak.create`, ...). Custom tools run under the caller's
-     identity, so the model's `access` rules apply; never widen a model's rules
-     for an agent.
+   - **Native tools** name one Kirak operation: a model's CRUD operation
+     (`"Customer.fetch"`, `"Orders.create"`) or a module operation from
+     `kirak modules NAME --json` (`"Vector.search"`). They run under the
+     caller's identity, so the model's `access` rules apply; never widen a
+     model's rules for an agent.
+   - **Custom tools** (`@kirak.agent("<name>").tool`) for anything more than one
+     operation: several models, a calculation, a multi-step write. Their body
+     calls the facade (`kirak.fetch`, `kirak.graphql`, ...) and also runs as
+     the caller.
 4. **Parameters:** declare each native tool's `parameters` (JSON Schema) and
    type every custom tool's arguments, so the LLM passes validated values;
    pin values the agent must not choose (an index name) in the schema. Start
