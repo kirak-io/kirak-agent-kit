@@ -27,9 +27,9 @@ Run the facts first and include their problems in the report:
 - No own database connection, driver or ORM import; no `execute_query` or
   `execute_many` (raw SQL skips access rules). Joins and aggregates use
   `kirak.graphql()`.
-- Own routes, jobs and scripts set the identity (`set_user_context`) before
-  calling Kirak; nothing opens a model to guests to work around a missing
-  identity.
+- Jobs and scripts set an identity before calling Kirak (`run_as` on the
+  task, `user_context(...)` in a script); no route uses `as_system()`; nothing
+  opens a model to guests to work around a missing identity.
 - Vendor SDKs are used only inside Kirak provider classes; every integration
   goes through a module and a provider.
 

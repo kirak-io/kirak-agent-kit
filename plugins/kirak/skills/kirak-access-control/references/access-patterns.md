@@ -95,8 +95,9 @@ role still sees it).
 
 ## Background and server-only access
 
-Jobs and scripts run as guest unless they set an identity. For work no user
-owns, set `system` and grant it exactly what the job does:
+Jobs and scripts run as guest unless they set an identity (`run_as` on a
+scheduler task, `user_context(...)` in a script). For work no user owns, use
+`run_as="system"` and grant `system` exactly what the job does:
 
 ```json
 "fetch": [{ "role": "user", "condition": "user_id = {user_id}" }, { "role": "admin" }, { "role": "system" }]

@@ -23,11 +23,11 @@ facts, reproduce, then fix it in the project -- never in Kirak itself.
 ## 2. A failing request
 
 1. Read the response envelope: its error code and message usually say it.
-2. **403 / permission denied:** check who the call runs as. A request through
-   Kirak's own routes runs as the token's user; your own route, a job or a
-   script runs as guest unless it sets the identity (guardrail 3). Then check
-   the model's `access` rule for that operation and role. Fix the identity or
-   the rule -- never open a model to guests to make an error go away.
+2. **403 / permission denied:** check who the call runs as. Any HTTP route
+   runs as the token's user; a job or a script runs as guest unless it sets the
+   identity (guardrail 3). Then check the model's `access` rule for that
+   operation and role. Fix the identity or the rule -- never open a model to
+   guests or wrap the call in `as_system()` to make an error go away.
 3. **400 validation:** compare the payload with `kirak schema --print model`
    and the model file.
 4. **500:** get the traceback (below) and find the project code in it.

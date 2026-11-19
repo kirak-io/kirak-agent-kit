@@ -12,8 +12,9 @@ This is a Kirak project: the REST API, auth and modules come from `kirak.json`,
 - Kirak first: configuration, models and access rules, modules and providers,
   hooks, then custom routes; plain Python last.
 - Data only through the kirak facade and `kirak.graphql()` -- never an own
-  database connection or raw SQL. Own routes, jobs and scripts set the
-  identity with `set_user_context(...)`.
+  database connection or raw SQL. Own routes run as their caller; jobs as
+  guest unless the task sets `run_as`. Never use `as_system()` to fix a
+  permission error: fix the model's `access` rules.
 - Check `kirak providers MODULE --json` before writing integration code; if
   none fits, write a Kirak provider.
 - Settings in `kirak.json` (`custom` for app settings), only secrets in `.env`.

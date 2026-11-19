@@ -5,9 +5,8 @@
 name = "kirak"
 version = "0.1.0"
 description = "Build Kirak backends the Kirak way: skills and hooks for designing models and access rules, choosing modules and providers, and checking every edit against the project's own Kirak."
-# First kirak-core release with the facts commands (plan AK0.8). Confirm the
-# number when that release is cut.
-min_kirak = "0.2.0"
+# First kirak-core release with the facts commands (plan AK0.8)
+min_kirak = "1.0.0"
 homepage = "https://kirak.io"
 repository = "https://github.com/kirak-io/kirak-agent-kit"
 license = "Apache-2.0"

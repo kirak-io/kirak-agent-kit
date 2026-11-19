@@ -48,8 +48,9 @@ SKIP_PY_PARTS = kirak_scan.SKIP_DIRS
 
 GUARDRAILS = """Kirak first: build with kirak.json, models and access rules, modules and providers, hooks,
 then custom routes; plain Python last. Data only through the kirak facade (kirak.fetch/create/...) and
-kirak.graphql() -- never an own database connection or raw SQL. Own routes, jobs and scripts run as
-guest unless they set_user_context(...). Check providers (kirak providers MODULE --json) before writing
+kirak.graphql() -- never an own database connection or raw SQL. Own routes run as their caller; jobs
+as guest unless the task sets run_as. Never use as_system() to fix a permission error: fix the model's
+access rules. Check providers (kirak providers MODULE --json) before writing
 integration code; none fits -> write a Kirak provider. Settings in kirak.json (custom: for app settings),
 only secrets in .env. Every model gets an access block; validate with kirak validate --strict --json.
 Never change the installed Kirak. Use the kirak-* skills."""

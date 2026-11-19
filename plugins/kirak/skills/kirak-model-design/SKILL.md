@@ -11,7 +11,7 @@ migrations from it. There is no generated code to edit.
 
 ## Running Kirak
 
-Needs Kirak 0.2.0 or later: check `kirak --version`. On an older Kirak,
+Needs Kirak 1.0.0 or later: check `kirak --version`. On an older Kirak,
 tell the developer which step needs a newer version and continue without it.
 
 Always run the project's own `kirak`, so every answer matches the Kirak
@@ -42,14 +42,15 @@ instead: they return the same JSON.
    connect, and never write raw SQL (`execute_query`): it skips the access
    rules. If the data layer seems unable to do something, stop and ask the
    developer.
-3. **Know who a call runs as.** In a hook fired by a Kirak route it runs as
-   the caller. In your own FastAPI route, a scheduler job, cron task, startup
-   code or script it runs as guest unless the code sets an identity with
-   `set_user_context(...)` (from `kirak.core.context`, reset afterwards): in a
-   route, the caller from `kirak.auth.get_current_user({"request": request})`;
-   elsewhere, the user the code acts for, or `system` for work no user owns.
-   `system` needs a `{"role": "system"}` rule in the model's `access` block
-   for each operation it uses.
+3. **Know who a call runs as.** In any HTTP route, Kirak's or your own, and
+   in its hooks, it runs as the caller (take `caller: Caller` from `kirak` to
+   get it, or `Depends(kirak.auth.requires("User"))` to require sign-in). A
+   scheduler task runs as guest unless it is registered with
+   `run_as="system"` or `run_as="caller"`; a script or startup code as guest
+   unless it uses `with user_context(user):` (from `kirak`). `system` needs a
+   `{"role": "system"}` rule in the model's `access` block for each operation
+   it uses. Never use `as_system()` to fix a permission error: fix the
+   model's `access` rules (`kirak validate --code` warns on it in a route).
 4. **Provider before code.** Before writing any integration (email, SMS,
    payments, files, jobs, vectors, LLMs, social login), list the providers:
    `kirak providers MODULE --json`, or `kirak catalog --json` for social login

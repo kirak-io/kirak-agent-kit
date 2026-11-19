@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Identity guidance follows Kirak's CALLER change: own routes run as their caller (`Caller`
+  and `kirak.auth.requires(...)` from `kirak` when the route needs the caller or sign-in),
+  scheduler tasks set `run_as`, scripts use `user_context(...)` from `kirak`. New guardrail:
+  never use `as_system()` to fix a permission error. The hook, rules, `kirak-first`, the
+  review checklist and the access-control, custom-logic, debugging and modules skills say so.
+- The custom-logic skill shows the facade's call shape: model, filters, fields, then options
+  as keyword arguments (`kirak.update("orders", {"id": 1}, {"status": "paid"})`), and
+  upsert's filters naming the row's key.
+
 ### Added
 - Repository layout, `src/kit.toml` (plugin metadata and minimum Kirak version).
 - `tools/build.py`: renders `src/` into `plugins/kirak/` -- one folder with the

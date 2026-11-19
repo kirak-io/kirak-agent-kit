@@ -57,9 +57,9 @@ authenticated write, tenant isolation, field-level visibility, custom claims
   `search` rules.
 - A `create` rule without the ownership condition: clients can create rows
   owned by someone else.
-- Custom routes and background jobs: they do not run as the caller unless the
-  code sets the identity (guardrail 3 above). A route that forgets it runs as
-  guest and is denied -- do not "fix" that by opening the model to guests.
+- Background jobs: a task without `run_as` runs as guest and is denied (guardrail
+  3 above). Custom routes run as their caller. Do not "fix" a denial by opening
+  the model to guests or by wrapping the call in `as_system()`.
 - Putting access decisions in hooks instead of rules: rules are enforced on
   every path (REST, GraphQL, in-process); a hook covers only what you remember.
 

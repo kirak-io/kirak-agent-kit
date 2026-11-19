@@ -10,7 +10,7 @@ through Kirak so access rules, validation and hooks still apply.
 
 ## Running Kirak
 
-Needs Kirak 0.2.0 or later: check `kirak --version`. On an older Kirak,
+Needs Kirak 1.0.0 or later: check `kirak --version`. On an older Kirak,
 tell the developer which step needs a newer version and continue without it.
 
 Always run the project's own `kirak`, so every answer matches the Kirak
@@ -41,14 +41,15 @@ instead: they return the same JSON.
    connect, and never write raw SQL (`execute_query`): it skips the access
    rules. If the data layer seems unable to do something, stop and ask the
    developer.
-3. **Know who a call runs as.** In a hook fired by a Kirak route it runs as
-   the caller. In your own FastAPI route, a scheduler job, cron task, startup
-   code or script it runs as guest unless the code sets an identity with
-   `set_user_context(...)` (from `kirak.core.context`, reset afterwards): in a
-   route, the caller from `kirak.auth.get_current_user({"request": request})`;
-   elsewhere, the user the code acts for, or `system` for work no user owns.
-   `system` needs a `{"role": "system"}` rule in the model's `access` block
-   for each operation it uses.
+3. **Know who a call runs as.** In any HTTP route, Kirak's or your own, and
+   in its hooks, it runs as the caller (take `caller: Caller` from `kirak` to
+   get it, or `Depends(kirak.auth.requires("User"))` to require sign-in). A
+   scheduler task runs as guest unless it is registered with
+   `run_as="system"` or `run_as="caller"`; a script or startup code as guest
+   unless it uses `with user_context(user):` (from `kirak`). `system` needs a
+   `{"role": "system"}` rule in the model's `access` block for each operation
+   it uses. Never use `as_system()` to fix a permission error: fix the
+   model's `access` rules (`kirak validate --code` warns on it in a route).
 4. **Provider before code.** Before writing any integration (email, SMS,
    payments, files, jobs, vectors, LLMs, social login), list the providers:
    `kirak providers MODULE --json`, or `kirak catalog --json` for social login
@@ -133,24 +134,36 @@ rung that solves the need:
   `kirak.delete`, `kirak.restore`. Joins, sums, counts and grouping go
   through `kirak.graphql()` (relationships and `<model>_aggregate` with
   `groupBy`; aggregates follow the model's `search` rules).
-- **Identity** (guardrail 3): a hook fired by a Kirak route runs as the
-  caller. Your own route must look up the caller and set it:
+- Each call takes the model, then the filters dict, then the fields dict,
+  then options as keyword arguments - never one combined dict:
+  `kirak.fetch("orders", {"status": "open"}, limit=20, order_by="-created_at")`,
+  `kirak.update("orders", {"id": order_id}, {"status": "paid"})`,
+  `kirak.create("orders", {"total": 10})`,
+  `kirak.upsert("settings", {"key": "theme"}, {"value": "dark"})` (the
+  filters name the row's primary key or unique field). A misplaced key such
+  as `{"status": "open", "limit": 20}` is refused with `VALIDATION_ERROR`.
+- **Identity** (guardrail 3): any HTTP route, Kirak's or your own, runs its
+  Kirak calls as the caller. Take the caller as a dependency when the route
+  needs it, or to require sign-in first:
 
   ```python
-  from kirak.core.context import set_user_context, reset_user_context
+  from fastapi import Depends
+  from kirak import Caller
 
-  caller = (await kirak.auth.get_current_user({"request": request})).get("data") or {}
-  token = set_user_context(caller)
-  try:
-      result = await kirak.fetch("orders", {"status": "pending"})
-  finally:
-      reset_user_context(token)
+  @app.get("/my-orders")
+  async def my_orders(caller: Caller):
+      return await kirak.fetch("orders", {"status": "pending"})
+
+  @app.post("/reports")
+  async def report(caller: dict = Depends(kirak.auth.requires("User"))):
+      ...
   ```
 
-  Scheduler jobs and scripts set the user they act for, or `system` (which
-  needs `{"role": "system"}` rules on the models it touches).
-- In a hook of a call made under `set_user_context(...)` the context is
-  cleared: set it again before calling Kirak from that hook.
+  Scheduler tasks set `run_as="system"` (needs `{"role": "system"}` rules on
+  the models it touches) or `run_as="caller"` (the user who enqueued the job);
+  scripts use `with user_context(user):` from `kirak`.
+- A hook of a call made under `user_context(...)` keeps that identity; one of
+  a call made as system does not (system never leaks into hooks).
 
 ## Custom routes
 

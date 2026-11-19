@@ -76,7 +76,8 @@ rules consistent -- which is why you never call a vendor SDK directly.
   runs there acts as `system`, so the models it writes need a `system` rule.
 - Anything slow or that must not be lost (emails after an action, external
   syncs) goes through the scheduler: enqueue a job from the hook.
-- Jobs run as guest: set the identity inside the job (guardrail 3).
+- Jobs run as guest unless the task sets `run_as="system"` or
+  `run_as="caller"` (guardrail 3).
 
 ## Verify
 
