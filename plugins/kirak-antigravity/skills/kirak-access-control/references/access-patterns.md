@@ -1,7 +1,7 @@
 # Access patterns
 
 Worked `access` blocks for the common cases. Check the keys against
-`kirak schema --print model --json` for the installed Kirak version.
+`kirak schema --print model` for the installed Kirak version.
 
 ## Owner-only (users see and change only their own rows)
 
@@ -53,29 +53,10 @@ instead when only anonymous callers need a rule of their own.
 
 ## Tenant isolation (multi-tenant SaaS)
 
-Every operation carries the tenant condition, for users and tenant admins
-alike; only platform staff (a separate role) sees across tenants.
-
-```json
-"access": {
-  "fetch":   [{ "role": "user", "condition": "organization_id = {organization_id}" }, { "role": "platform_admin" }],
-  "search":  [{ "role": "user", "condition": "organization_id = {organization_id}" }, { "role": "platform_admin" }],
-  "count":   [{ "role": "user", "condition": "organization_id = {organization_id}" }, { "role": "platform_admin" }],
-  "create":  [{ "role": "user", "condition": "organization_id = {organization_id}" }, { "role": "platform_admin" }],
-  "update":  [{ "role": "user", "condition": "organization_id = {organization_id}" }, { "role": "platform_admin" }],
-  "delete":  [{ "role": "user", "condition": "organization_id = {organization_id}" }, { "role": "platform_admin" }],
-  "destroy": [{ "role": "platform_admin" }]
-}
-```
-
-### Getting the claim into the token
-
-`{organization_id}` is read from the caller's access token. Kirak's standard
-claims do not include it; add it at login with an `after_login` auth hook that
-reissues the access token with the extra claim (Kirak's docs: "Enrich JWT
-Claims at Login" in the common patterns guide). Look the membership up with the
-facade (`kirak.fetch`), never with SQL. Until the claim is present the
-condition matches no rows, which is safe.
+Use Kirak's built-in `tenant` key on tenant-owned models (`"tenant": "company_id"`)
+and `"tenant": {"self": true, ...}` on the tenant model itself; Kirak scopes
+every read and write automatically without custom `after_login` JWT claims.
+Check `kirak schema --print model` for the exact `tenant` schema keys.
 
 ## Field-level visibility
 

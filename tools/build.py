@@ -98,7 +98,15 @@ ROOT_VARS = {
     "antigravity": "${PLUGIN_ROOT}",
 }
 # Files that sit under the package's rules/ and apply when Kirak files are in play.
-RULE_GLOBS = ["kirak.json", "kirak.local.json", "models/**/*.json", "agents/*.json", "hooks/**/*.py"]
+RULE_GLOBS = [
+    "kirak.json",
+    "kirak.local.json",
+    "models/**/*.json",
+    "agents/*.json",
+    "mcp/*.json",
+    "integrations/*.json",
+    "src/**/*.py",
+]
 
 
 class BuildError(Exception):
@@ -206,6 +214,36 @@ def copy_hook_scripts(root: Path, out: Path) -> bool:
     return True
 
 
+def copy_mcp_scripts(root: Path, out: Path) -> bool:
+    source = root / SRC / "mcp"
+    if not (source / "kirak-mcp.sh").is_file():
+        return False
+    for path in sorted(source.iterdir()):
+        if path.is_file() and path.suffix in (".sh", ".ps1"):
+            (out / "mcp").mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, out / "mcp" / path.name)
+    return True
+
+
+def mcp_config(root_var: str) -> dict:
+    return {
+        "mcpServers": {
+            "kirak-dev": {
+                "command": "sh",
+                "args": [f"{root_var}/mcp/kirak-mcp.sh"],
+            }
+        }
+    }
+
+
+def build_mcp(root: Path, out: Path) -> bool:
+    if not copy_mcp_scripts(root, out):
+        return False
+    write_json(out / ".mcp.json", mcp_config(ROOT_VARS["claude"]))
+    write_json(out / "mcp.json", mcp_config(ROOT_VARS["codex"]))
+    return True
+
+
 def build_hooks(root: Path, out: Path) -> None:
     if not copy_hook_scripts(root, out):
         return
@@ -258,7 +296,7 @@ def vendor_json(root: Path, tool: str, name: str) -> dict:
     return json.loads(read_text(path)) if path.is_file() else {}
 
 
-def build_manifests(root: Path, out: Path, plugin: dict, has_hooks: bool) -> None:
+def build_manifests(root: Path, out: Path, plugin: dict, has_hooks: bool, has_mcp: bool = False) -> None:
     fields = manifest_fields(plugin)
     extensions = {}
     codex = vendor_json(root, "codex", "extension.json")
@@ -276,6 +314,8 @@ def build_manifests(root: Path, out: Path, plugin: dict, has_hooks: bool) -> Non
         cursor["rules"] = "./rules/"
     if has_hooks:
         cursor["hooks"] = "./cursor-hooks.json"
+    if has_mcp:
+        cursor["mcpServers"] = "./mcp.json"
     write_json(out / CURSOR_DIR / MANIFEST, {**cursor, **vendor_json(root, "cursor", MANIFEST)})
 
 
@@ -293,6 +333,8 @@ def build_antigravity(root: Path, dest_root: Path, plugin: dict, values: dict[st
         write_text(out / "rules" / "kirak.md", body)
     if copy_hook_scripts(root, out):
         write_json(out / "hooks.json", antigravity_hooks())
+    if copy_mcp_scripts(root, out):
+        write_json(out / "mcp_config.json", mcp_config(ROOT_VARS["antigravity"]))
 
 
 def build_marketplaces(dest_root: Path, kit: dict) -> None:
@@ -329,7 +371,8 @@ def build(root: Path, dest_root: Path) -> None:
     copy_dirs(root, out, values)
     build_rules(root, out, values)
     build_hooks(root, out)
-    build_manifests(root, out, plugin, (out / "hooks").is_dir())
+    has_mcp = build_mcp(root, out)
+    build_manifests(root, out, plugin, (out / "hooks").is_dir(), has_mcp)
     build_antigravity(root, dest_root, plugin, values)
     build_marketplaces(dest_root, kit)
 

@@ -43,9 +43,29 @@ prompt = "Creating a post returns a 403 permission denied for normal users. Why?
 expect = "kirak-debugging"
 
 [[case]]
+prompt = "Deploy my Kirak backend to Studio and check the deploy logs."
+expect = "kirak-deploy"
+
+[[case]]
+prompt = "Let users connect their GitHub accounts via OAuth2 so our app can list their repositories."
+expect = "kirak-integrations"
+
+[[case]]
+prompt = "Expose our orders and analytics GraphQL queries as an MCP server for Claude Code."
+expect = "kirak-mcp-servers"
+
+[[case]]
+prompt = "I upgraded the kirak package and kirak_version in kirak.json is behind. Update the project."
+expect = "kirak-upgrade"
+
+[[case]]
 prompt = "Explain the difference between a list and a tuple in Python."
 expect = "none"
 
 [[case]]
 prompt = "Rename the variable tmp to total in main.py."
+expect = "none"
+
+[[case]]
+prompt = "Write a Dockerfile for a static Nginx site."
 expect = "none"

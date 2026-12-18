@@ -1,17 +1,17 @@
 ---
-applyTo: "kirak.json,kirak.local.json,models/**/*.json,agents/*.json,hooks/**/*.py"
+applyTo: "kirak.json,kirak.local.json,models/**/*.json,agents/*.json,mcp/*.json,integrations/*.json,src/**/*.py"
 ---
 
 # Kirak project
 
 This is a Kirak project: the REST API, auth and modules come from `kirak.json`,
-`models/*.json` and `agents/*.json`. Read `AGENTS.md` first, and use the
-`kirak-*` skills for anything you build.
+`models/*.json`, `agents/*.json` and `mcp/*.json`. Read `AGENTS.md` and
+`KIRAK.md` first, and use the `kirak-*` skills for anything you build.
 
 - Run the project's own `kirak` (`uv run kirak`, or the virtual environment's)
   and ask it for facts with `--json` instead of guessing.
-- After every edit of a Kirak file: `kirak validate --strict --json`, fix every
-  problem by its code. After a model change: preview the migration with
+- After every edit of a Kirak file: `kirak validate --strict --code --json`, fix
+  every problem by its code. After a model change: preview the migration with
   `kirak db makemigrations --dry-run --json` before generating it.
 - Kirak first: configuration, models and access rules, modules and providers,
   hooks, then custom routes; plain Python last.

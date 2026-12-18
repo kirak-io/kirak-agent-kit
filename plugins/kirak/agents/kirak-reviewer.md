@@ -14,11 +14,11 @@ the virtual environment's (`.venv/bin/kirak`, on Windows
 ## Kirak review checklist
 
 Run the facts first and include their problems in the report:
-`kirak validate --strict --json`, `kirak db makemigrations --dry-run --json`,
-`kirak db status --json`, `kirak env --json`.
+`kirak validate --strict --code --json`, `kirak db makemigrations --dry-run --json`,
+`kirak db status --json`, `kirak env --json`, `kirak fmt --check`.
 
 **Models and access** (every file in `models/`)
-- Every model has an `access` block; nothing relies on "no block".
+- Every model has an `access` block and at least one `indexes` entry; nothing relies on "no block".
 - Every read operation that exposes owned rows (`fetch`, `search`, `count`,
   `exists`) carries the same owner or tenant condition as the writes.
 - `create` rules on owned data carry the ownership condition (injection).

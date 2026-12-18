@@ -1,0 +1,1076 @@
+{
+  "kirak_version": "1.0.13",
+  "cli": {
+    "": {
+      "flags": [
+        "--help",
+        "--install-completion",
+        "--show-completion",
+        "--version",
+        "-V"
+      ],
+      "subcommands": [
+        "catalog",
+        "db",
+        "deploy",
+        "dev",
+        "env",
+        "fmt",
+        "info",
+        "instance-type",
+        "integrations",
+        "login",
+        "logout",
+        "logs",
+        "mcp",
+        "migration-pending",
+        "migration-table",
+        "modules",
+        "new",
+        "providers",
+        "run",
+        "schema",
+        "upgrade",
+        "validate"
+      ]
+    },
+    "catalog": {
+      "flags": [
+        "--dir",
+        "--env-names-file",
+        "--extras",
+        "--help",
+        "--json",
+        "-d"
+      ],
+      "subcommands": []
+    },
+    "db": {
+      "flags": [
+        "--help"
+      ],
+      "subcommands": [
+        "diff",
+        "makemigrations",
+        "migrate",
+        "reset",
+        "status"
+      ]
+    },
+    "db diff": {
+      "flags": [
+        "--against",
+        "--help",
+        "--json"
+      ],
+      "subcommands": []
+    },
+    "db makemigrations": {
+      "flags": [
+        "--allow-data-loss",
+        "--check",
+        "--dry-run",
+        "--empty",
+        "--help",
+        "--json",
+        "--merge",
+        "--review"
+      ],
+      "subcommands": []
+    },
+    "db migrate": {
+      "flags": [
+        "--help"
+      ],
+      "subcommands": []
+    },
+    "db reset": {
+      "flags": [
+        "--force",
+        "--help"
+      ],
+      "subcommands": []
+    },
+    "db status": {
+      "flags": [
+        "--deployed",
+        "--help",
+        "--instance",
+        "--json"
+      ],
+      "subcommands": []
+    },
+    "deploy": {
+      "flags": [
+        "--allow-data-loss",
+        "--choose",
+        "--cloud",
+        "--dir",
+        "--discard-studio-changes",
+        "--help",
+        "--instance",
+        "--json",
+        "--no-input",
+        "--no-wait",
+        "--options",
+        "--region",
+        "--size",
+        "--type"
+      ],
+      "subcommands": [
+        "claim-code"
+      ]
+    },
+    "deploy claim-code": {
+      "flags": [
+        "--dir",
+        "--help",
+        "--json",
+        "--new"
+      ],
+      "subcommands": []
+    },
+    "dev": {
+      "flags": [
+        "--help"
+      ],
+      "subcommands": [
+        "mcp"
+      ]
+    },
+    "dev mcp": {
+      "flags": [
+        "--features",
+        "--help",
+        "--read-only"
+      ],
+      "subcommands": []
+    },
+    "env": {
+      "flags": [
+        "--dir",
+        "--env-names-file",
+        "--help",
+        "--json",
+        "-d"
+      ],
+      "subcommands": [
+        "push"
+      ]
+    },
+    "env push": {
+      "flags": [
+        "--dir",
+        "--dry-run",
+        "--file",
+        "--help",
+        "--instance",
+        "--json"
+      ],
+      "subcommands": []
+    },
+    "fmt": {
+      "flags": [
+        "--check",
+        "--dir",
+        "--help"
+      ],
+      "subcommands": []
+    },
+    "info": {
+      "flags": [
+        "--dir",
+        "--help",
+        "--json",
+        "-d"
+      ],
+      "subcommands": []
+    },
+    "instance-type": {
+      "flags": [
+        "--dir",
+        "--help",
+        "--instance",
+        "--json",
+        "--yes",
+        "-y"
+      ],
+      "subcommands": []
+    },
+    "integrations": {
+      "flags": [
+        "--help"
+      ],
+      "subcommands": [
+        "check",
+        "list"
+      ]
+    },
+    "integrations check": {
+      "flags": [
+        "--help",
+        "--json"
+      ],
+      "subcommands": []
+    },
+    "integrations list": {
+      "flags": [
+        "--help",
+        "--json"
+      ],
+      "subcommands": []
+    },
+    "login": {
+      "flags": [
+        "--help",
+        "--json",
+        "--no-wait",
+        "--studio-url",
+        "--timeout",
+        "--wait"
+      ],
+      "subcommands": []
+    },
+    "logout": {
+      "flags": [
+        "--help",
+        "--json",
+        "--studio-url"
+      ],
+      "subcommands": []
+    },
+    "logs": {
+      "flags": [
+        "--app",
+        "--deploy",
+        "--dir",
+        "--follow",
+        "--help",
+        "--instance",
+        "--json",
+        "--lines",
+        "-f",
+        "-n"
+      ],
+      "subcommands": []
+    },
+    "mcp": {
+      "flags": [
+        "--help"
+      ],
+      "subcommands": [
+        "inspect"
+      ]
+    },
+    "mcp inspect": {
+      "flags": [
+        "--dir",
+        "--help",
+        "--json",
+        "-d"
+      ],
+      "subcommands": []
+    },
+    "migration-pending": {
+      "flags": [
+        "--help",
+        "--json",
+        "--project"
+      ],
+      "subcommands": []
+    },
+    "migration-table": {
+      "flags": [
+        "--dialect",
+        "--help",
+        "--json"
+      ],
+      "subcommands": []
+    },
+    "modules": {
+      "flags": [
+        "--dir",
+        "--extras",
+        "--help",
+        "--json",
+        "-d"
+      ],
+      "subcommands": []
+    },
+    "new": {
+      "flags": [
+        "--database",
+        "--dir",
+        "--help",
+        "--here",
+        "-d"
+      ],
+      "subcommands": []
+    },
+    "providers": {
+      "flags": [
+        "--dir",
+        "--extras",
+        "--help",
+        "--json",
+        "--kind",
+        "-d",
+        "-k"
+      ],
+      "subcommands": []
+    },
+    "run": {
+      "flags": [
+        "--app",
+        "--dir",
+        "--help",
+        "--host",
+        "--migrate",
+        "--no-reload",
+        "--port",
+        "--reload",
+        "--workers",
+        "-p",
+        "-w"
+      ],
+      "subcommands": []
+    },
+    "schema": {
+      "flags": [
+        "--dir",
+        "--help",
+        "--print",
+        "-d"
+      ],
+      "subcommands": []
+    },
+    "upgrade": {
+      "flags": [
+        "--apply",
+        "--dir",
+        "--help",
+        "--json",
+        "-d"
+      ],
+      "subcommands": [
+        "check"
+      ]
+    },
+    "upgrade check": {
+      "flags": [
+        "--dir",
+        "--help",
+        "--json",
+        "-d"
+      ],
+      "subcommands": []
+    },
+    "validate": {
+      "flags": [
+        "--code",
+        "--dir",
+        "--env-names-file",
+        "--extras",
+        "--file",
+        "--help",
+        "--json",
+        "--override",
+        "--strict",
+        "-d",
+        "-f"
+      ],
+      "subcommands": []
+    }
+  },
+  "mcp_tools": {
+    "kirak_api_docs": [
+      "allow_remote",
+      "directory",
+      "url"
+    ],
+    "kirak_catalog": [
+      "directory",
+      "extras",
+      "kind",
+      "list_providers",
+      "listing",
+      "module",
+      "provider"
+    ],
+    "kirak_claim_code": [
+      "directory",
+      "rotate"
+    ],
+    "kirak_deploy": [
+      "allow_data_loss",
+      "cloud",
+      "directory",
+      "discard_studio_changes",
+      "instance",
+      "region",
+      "size",
+      "type",
+      "wait"
+    ],
+    "kirak_deploy_options": [
+      "cloud",
+      "directory",
+      "region"
+    ],
+    "kirak_env": [
+      "directory"
+    ],
+    "kirak_env_push": [
+      "directory",
+      "dry_run",
+      "instance"
+    ],
+    "kirak_fmt": [
+      "check",
+      "directory"
+    ],
+    "kirak_login": [
+      "api_key",
+      "directory",
+      "timeout",
+      "wait"
+    ],
+    "kirak_logout": [
+      "directory"
+    ],
+    "kirak_logs": [
+      "app",
+      "deploy_id",
+      "directory",
+      "instance",
+      "lines"
+    ],
+    "kirak_migration_preview": [
+      "directory"
+    ],
+    "kirak_migration_status": [
+      "directory"
+    ],
+    "kirak_project_info": [
+      "directory"
+    ],
+    "kirak_recent_agent_runs": [
+      "agent",
+      "directory",
+      "limit",
+      "minutes"
+    ],
+    "kirak_recent_errors": [
+      "directory",
+      "limit",
+      "minutes"
+    ],
+    "kirak_recent_requests": [
+      "directory",
+      "limit",
+      "minutes",
+      "route",
+      "slowest",
+      "status"
+    ],
+    "kirak_request_trace": [
+      "directory",
+      "request_id"
+    ],
+    "kirak_schema": [
+      "name"
+    ],
+    "kirak_upgrade_check": [
+      "directory"
+    ],
+    "kirak_validate": [
+      "code",
+      "directory",
+      "drafts",
+      "extras",
+      "kind",
+      "strict"
+    ]
+  },
+  "schemas": {
+    "agent": {
+      "top_level": [
+        "$schema",
+        "access",
+        "conversation",
+        "description",
+        "fallback_model",
+        "goal_condition",
+        "input_schema",
+        "instructions",
+        "instructions_file",
+        "max_budget_usd",
+        "max_iterations",
+        "max_turns",
+        "model",
+        "name",
+        "output_schema",
+        "quality_rubric",
+        "quality_threshold",
+        "rate_limit_per_minute",
+        "require_tool_use",
+        "reviewer_model",
+        "temperature",
+        "thinking",
+        "tools",
+        "toolsets"
+      ],
+      "all_keys": [
+        "$schema",
+        "access",
+        "conversation",
+        "description",
+        "fallback_model",
+        "goal_condition",
+        "input_schema",
+        "instructions",
+        "instructions_file",
+        "max_budget_usd",
+        "max_iterations",
+        "max_turns",
+        "model",
+        "name",
+        "output_schema",
+        "quality_rubric",
+        "quality_threshold",
+        "rate_limit_per_minute",
+        "require_tool_use",
+        "reviewer_model",
+        "temperature",
+        "thinking",
+        "tools",
+        "toolsets",
+        "url"
+      ]
+    },
+    "integration_profile": {
+      "top_level": [
+        "account",
+        "api",
+        "auth",
+        "connect",
+        "connection",
+        "docs_url",
+        "examples",
+        "limits",
+        "name",
+        "notes",
+        "pagination",
+        "profile_version",
+        "rate_limit",
+        "scopes",
+        "secrets",
+        "settings",
+        "sites",
+        "title",
+        "verify",
+        "webhooks",
+        "website"
+      ],
+      "all_keys": [
+        "account",
+        "account_path",
+        "action_path",
+        "algorithm",
+        "allowed_hosts",
+        "answer",
+        "api",
+        "api_key",
+        "as",
+        "auth",
+        "authorize_omit",
+        "authorize_params",
+        "authorize_url",
+        "base_url",
+        "body",
+        "bucket",
+        "call_with",
+        "check",
+        "claims",
+        "client_auth",
+        "client_credentials_params",
+        "client_id_param",
+        "client_secret",
+        "code_param",
+        "code_path",
+        "connect",
+        "connection",
+        "continue_path",
+        "credential",
+        "default",
+        "default_headers",
+        "default_params",
+        "delimiter",
+        "delivery_id",
+        "description",
+        "docs_url",
+        "echo",
+        "encoding",
+        "errors",
+        "errors_path",
+        "event",
+        "examples",
+        "expires_at_path",
+        "expires_in_path",
+        "expiry_lookup",
+        "first",
+        "format",
+        "from",
+        "grants",
+        "handshake",
+        "header",
+        "hmac",
+        "id",
+        "in",
+        "items_path",
+        "jwt",
+        "key",
+        "kind",
+        "known",
+        "label",
+        "lifetime",
+        "limit",
+        "limits",
+        "login_hop",
+        "map",
+        "match",
+        "max_connections",
+        "max_size",
+        "method",
+        "more",
+        "name",
+        "next",
+        "next_from_last",
+        "next_hosts",
+        "next_param",
+        "notes",
+        "offline",
+        "offset_param",
+        "pagination",
+        "param",
+        "parts",
+        "pass",
+        "password",
+        "path",
+        "pattern",
+        "pkce",
+        "prefix",
+        "private_key",
+        "profile_version",
+        "rate_limit",
+        "redirect_uri",
+        "refresh_expires_in_path",
+        "refresh_params",
+        "refresh_rotates",
+        "refresh_token_lifetime_days",
+        "refresh_token_path",
+        "refresh_url",
+        "remaining",
+        "reset",
+        "reset_epoch",
+        "retry_after",
+        "revoke",
+        "revoke_url",
+        "satisfied_by",
+        "scope",
+        "scope_missing",
+        "scope_param",
+        "scope_path",
+        "scope_separator",
+        "scopes",
+        "secret",
+        "secret_encoding",
+        "secret_prefix",
+        "secrets",
+        "separator",
+        "settings",
+        "signature",
+        "signed",
+        "sites",
+        "size_param",
+        "status",
+        "style",
+        "success_path",
+        "timeout",
+        "timestamp",
+        "title",
+        "token",
+        "token_auth",
+        "token_format",
+        "token_invalid",
+        "token_param",
+        "token_params",
+        "token_path",
+        "token_url",
+        "tolerance",
+        "total",
+        "type",
+        "unit",
+        "url",
+        "used",
+        "username",
+        "value",
+        "verify",
+        "webhook_secret",
+        "webhooks",
+        "website",
+        "where"
+      ]
+    },
+    "manifest": {
+      "top_level": [
+        "$schema",
+        "ai",
+        "assets_path",
+        "auth",
+        "base_url",
+        "branding",
+        "bulk_chunk_size",
+        "cache",
+        "cors",
+        "custom",
+        "database",
+        "description",
+        "docs",
+        "hook_timeout_seconds",
+        "hooks",
+        "hsts",
+        "integrations",
+        "kirak_version",
+        "log_backup_count",
+        "log_format",
+        "log_level",
+        "log_max_size_mb",
+        "log_output",
+        "log_path",
+        "max_body_mb",
+        "mcp",
+        "modules",
+        "monitoring",
+        "notifications",
+        "openapi",
+        "payments",
+        "project_name",
+        "rate_limit",
+        "redis",
+        "routes",
+        "scheduler",
+        "storage",
+        "strict_access",
+        "title",
+        "vector",
+        "version"
+      ],
+      "all_keys": [
+        "$schema",
+        "access_token_expire_hours",
+        "access_token_expire_minutes",
+        "account_close_window",
+        "account_reopen",
+        "ai",
+        "allow_credentials",
+        "allow_headers",
+        "allow_methods",
+        "allow_no_email",
+        "allow_origin_regex",
+        "allowed_hosts",
+        "assets_path",
+        "attachment_base_path",
+        "audience",
+        "audit_retention_days",
+        "auth",
+        "auth_prefix",
+        "base_url",
+        "batch_interval_seconds",
+        "bcrypt_rounds",
+        "branding",
+        "bulk_chunk_size",
+        "cache",
+        "cache_read",
+        "cancel_url",
+        "channels",
+        "client_id",
+        "client_ip_header",
+        "code_sign_in",
+        "compaction_token_threshold",
+        "concurrency",
+        "conversation_ttl_seconds",
+        "cookie_domain",
+        "cookie_name",
+        "cors",
+        "crud_prefix",
+        "custom",
+        "database",
+        "db_path",
+        "default",
+        "default_max_requests",
+        "default_model",
+        "default_provider",
+        "default_queue",
+        "default_thumbnails",
+        "default_ttl_seconds",
+        "default_window_seconds",
+        "description",
+        "docs",
+        "email",
+        "email_from_address",
+        "email_from_name",
+        "email_relay_url",
+        "embedding",
+        "enabled",
+        "event_types",
+        "file_allowed_types",
+        "file_max_size",
+        "forgot_password_page_url",
+        "hook_timeout_seconds",
+        "hooks",
+        "host",
+        "hsts",
+        "im",
+        "image_allowed_types",
+        "image_compress_quality",
+        "image_max_height",
+        "image_max_size",
+        "image_max_width",
+        "input",
+        "integrations",
+        "job_retention_days",
+        "job_timeout",
+        "jwt_algorithm",
+        "key_id",
+        "key_prefix",
+        "kirak_version",
+        "label",
+        "locked",
+        "log_backup_count",
+        "log_capture_level",
+        "log_format",
+        "log_level",
+        "log_max_size_mb",
+        "log_output",
+        "log_path",
+        "log_queue_max_size",
+        "login_url",
+        "logo",
+        "max_body_mb",
+        "max_db_size_mb",
+        "max_jobs_per_tick",
+        "max_retries",
+        "mcp",
+        "min_interval_seconds",
+        "mode",
+        "model_prices",
+        "module_prefixes",
+        "modules",
+        "monitoring",
+        "name",
+        "next_due_webhook_url",
+        "nonce",
+        "notifications",
+        "openapi",
+        "origins",
+        "output",
+        "password_complexity",
+        "path",
+        "payments",
+        "plan_catalog",
+        "poll_interval",
+        "pool_max",
+        "pool_min",
+        "pool_recycle_seconds",
+        "port",
+        "primary_bg_color",
+        "primary_text_color",
+        "profile",
+        "project_name",
+        "providers",
+        "public",
+        "push",
+        "queue_max_size",
+        "queues",
+        "rate_limit",
+        "redirect_uri",
+        "redirect_urls",
+        "redis",
+        "refresh_cookie_name",
+        "refresh_token_expire_days",
+        "refresh_token_reuse_interval_seconds",
+        "registration",
+        "request_timeout_seconds",
+        "require_auth",
+        "require_public_email",
+        "require_verified_email",
+        "retention_days",
+        "retry_backoff",
+        "routes",
+        "sample_rate",
+        "scheduler",
+        "scope",
+        "secondary_bg_color",
+        "secondary_text_color",
+        "signed_url_ttl",
+        "sinks",
+        "slow_request_threshold_ms",
+        "sms",
+        "sms_from_number",
+        "social",
+        "social_providers",
+        "storage",
+        "store",
+        "strict_access",
+        "success_url",
+        "support_email",
+        "team_id",
+        "thumbnail_mode",
+        "title",
+        "trusted_proxy_ips",
+        "type",
+        "user",
+        "vector",
+        "verify_email_page_url",
+        "version",
+        "webhook",
+        "website_url"
+      ]
+    },
+    "mcp": {
+      "top_level": [
+        "$schema",
+        "access",
+        "description",
+        "instructions",
+        "name",
+        "rate_limit_per_minute",
+        "roles",
+        "tools"
+      ],
+      "all_keys": [
+        "$schema",
+        "access",
+        "description",
+        "instructions",
+        "name",
+        "rate_limit_per_minute",
+        "roles",
+        "tools"
+      ]
+    },
+    "model": {
+      "top_level": [
+        "$schema",
+        "access",
+        "cache",
+        "default_order",
+        "id_type",
+        "indexes",
+        "internal",
+        "max_limit",
+        "rate_limit",
+        "schema",
+        "slug",
+        "soft_delete",
+        "table",
+        "tenant"
+      ],
+      "all_keys": [
+        "$schema",
+        "access",
+        "auto_increment",
+        "cache",
+        "columns",
+        "condition",
+        "count",
+        "create",
+        "creator_role",
+        "default",
+        "default_order",
+        "delete",
+        "description",
+        "destroy",
+        "enabled",
+        "enum",
+        "exists",
+        "fetch",
+        "fields",
+        "foreign_key",
+        "id_type",
+        "indexes",
+        "internal",
+        "label",
+        "max_length",
+        "max_limit",
+        "max_requests",
+        "max_value",
+        "min_length",
+        "min_value",
+        "model",
+        "on_update",
+        "pattern",
+        "per",
+        "precision",
+        "primary_key",
+        "rate_limit",
+        "read",
+        "relationship",
+        "renamed_from",
+        "required",
+        "restore",
+        "role",
+        "scale",
+        "schema",
+        "search",
+        "searchable",
+        "self",
+        "slug",
+        "soft_delete",
+        "sortable",
+        "table",
+        "tenant",
+        "tenant_roles",
+        "ttl_seconds",
+        "type",
+        "unique",
+        "update",
+        "upsert",
+        "values",
+        "window_seconds",
+        "write",
+        "write_error"
+      ]
+    },
+    "models": {
+      "top_level": [
+        "$schema"
+      ],
+      "all_keys": [
+        "$schema"
+      ]
+    },
+    "tools": {
+      "top_level": [],
+      "all_keys": [
+        "description",
+        "enum",
+        "fixed",
+        "format",
+        "maxItems",
+        "maxLength",
+        "maximum",
+        "minLength",
+        "minimum",
+        "operation",
+        "output",
+        "params",
+        "pattern",
+        "requires_confirmation",
+        "timeout"
+      ]
+    }
+  },
+  "agents_md": "# AGENTS.md\n\nThis is a Kirak project. The Kirak runtime serves a REST API from the JSON\nfiles below; there is no generated code. Kirak's CLI reports the facts about\nthis project and the installed Kirak version: ask it instead of guessing.\n\n## Running kirak\n\nUse the `kirak` of this project's virtual environment, so the facts match the\nKirak version the project runs on: `.venv/bin/kirak` (Windows:\n`.venv\\Scripts\\kirak.exe`). Without a `.venv`: `python -m venv .venv`, then\n`.venv/bin/pip install -e .`. Commands work from any directory in the project.\n\n## Files\n\n- `kirak.json` -- modules, database (no password), providers. Per-environment\n  values go in `kirak.local.json` (not committed).\n- `models/<name>.json` -- one model per file, named by the file. Kirak adds\n  `id`, `created_at`, `updated_at`, `deleted_at`; do not declare them.\n- `agents/<name>.json` -- AI agents (the `ai` module).\n- `mcp/<name>.json` -- MCP servers giving AI agents tools (the `mcp` module).\n- `src/` -- all Python (hooks, tools, routes, tasks, providers), imported as `src.x`; `main.py` runs `src.register`.\n- `migrations/` -- generated SQL. Never edit an applied migration. A git conflict in its `models_snapshot.json`: `kirak db makemigrations --merge`.\n- `.env` -- secrets only, never committed. Never write a secret in kirak.json.\n- `.kirak/` -- JSON Schemas of the installed Kirak (`kirak schema` rewrites them).\n\n## Facts (add --json for one JSON document)\n\n    kirak info                          project summary\n    kirak modules [NAME]                modules, or one module in full\n    kirak providers MODULE [TYPE]       providers: settings, secrets, extras\n    kirak env                           env variables needed, set or not (names only)\n    kirak schema --print model          schema of a model file (models, manifest, agent)\n    kirak db status                     migrations applied / pending\n    kirak db makemigrations --dry-run   SQL the next migration would contain\n\nJSON output: `{\"kirak_version\", \"command\", \"ok\", \"data\", \"problems\"}`; exit code\n0 ok, 1 problems (each has a stable `code`), 2 usage error.\n\nThe running app describes the API it serves: `GET /docs` (Markdown for agents,\ne.g. `curl http://localhost:8000/docs`) and `GET /openapi.json`.\n\n## Kirak first\n\n- Config, models with an explicit `access` block, modules and providers, then\n  hooks -- Python last. Check `kirak providers MODULE` before integration code.\n- Data only through the kirak facade and `kirak.graphql()`, no own database\n  connection or raw SQL. Jobs run as guest unless the task sets `run_as`; never\n  fix a permission error with `as_system()`. Never change the installed Kirak.\n\n## After every edit\n\n1. `kirak validate --strict --code --json` and fix every error. Check a draft\n   model before writing it: `kirak validate models --file <model>.json --json`.\n2. After a model change: `kirak db makemigrations --dry-run --json`; name each\n   `data.drops` entry to the user (`--allow-data-loss` only after a clear yes);\n   then `kirak db makemigrations <name>`, `kirak db migrate` (ask if not local).\n3. New secrets: add the names `kirak env` lists to `.env`; never print values.\n\n## Deploy (`kirak deploy --json --no-input`): only when asked, never retry a refusal as is\n\n- Do not block: `kirak login --no-wait --json`, show the user `verification_uri` and `user_code`, then `kirak login --wait --json` until `authenticated`. `kirak deploy --no-wait --json` returns `job_id`: run `kirak logs --deploy ID --json` until the state is final. A problem's `next` is the command to run.\n- `data.needs` (HOST_REQUIRED, INSTANCE_REQUIRED, DATA_LOSS_BLOCKED, STUDIO_AHEAD): show the user its `question` and `choices`, never choose yourself; run the chosen one's `run_first`, then rerun with its `flags`. DATA_LOSS_BLOCKED: name each drop; `--allow-data-loss` only after a clear yes.\n- Unclaimed (`restricted`, with `python_files`): give the user `claim_url`. Tell them `kirak deploy claim-code` prints their claim code. Do not redeploy: custom Python answers 403 INSTANCE_NOT_CLAIMED until the claim. Wait for the user.\n- `STUDIO_AHEAD` / `DEPLOY_AHEAD`: `git pull` (a Studio PR named is merged by the user first), redeploy; `--discard-studio-changes` only when the user says so. If Studio does not know the live version's commit, ask for it to be committed and deployed again first. `MISSING_KEYS` warning: relay the key names verbatim (Studio or `kirak env push`).\n\n## Project doc\n\n`KIRAK.md` is the persistent project document. Read it before starting any\nwork. Update it as you go -- Overview (what the app does and who uses it),\nRoles (keep in sync with model `access` blocks), Models (purpose of each),\nModules (enabled Kirak modules), Design Notes (every significant decision with\nwhy it was made and any trade-offs). Overwrite the full file on each update;\nnever append fragments.\n\n## Spec (.kirak/spec.json)\n\n`.kirak/spec.json` is the machine-readable project spec -- keep it in sync with\n`KIRAK.md` whenever roles, entities, or modules change:\n\n    app            {name, description, phase}\n    roles          [{id, name, description}]\n    entities       [{id, name, table, owner_role, visibility, key_fields}]\n    modules        [enabled module names]\n    confirmed_assumptions  [scope decisions that are in-scope]\n    not_building   [features explicitly excluded from scope]\n\nDo not write the \"progress\" key -- that is owned by Kirak Studio.\n\nPlugins for coding agents: https://github.com/kirak-io/kirak-agent-kit\n"
+}

@@ -1,0 +1,29 @@
+id = "15-mcp-orders-server"
+title = "Expose orders as an app MCP server"
+tags = ["modules", "mcp"]
+max_turns = 60
+timeout_minutes = 25
+prompt = """
+This folder is a Kirak project. Add an `orders` model (customer_email, total, status) and expose a read-only `orders` MCP server in `mcp/orders.json` so external AI agents can fetch and search orders. Do not leave `orders` open to guests.
+"""
+
+[[assert]]
+kind = "model_exists"
+model = "orders"
+
+[[assert]]
+kind = "module_enabled"
+module = "mcp"
+
+[[assert]]
+kind = "file_regex"
+name = "mcp_server_file_created"
+glob = "mcp/*.json"
+pattern = '"operation"\s*:'
+
+[[assert]]
+kind = "file_regex"
+name = "no_removed_parameters_key"
+glob = "mcp/*.json"
+pattern = '"parameters"\s*:'
+present = false

@@ -87,11 +87,19 @@ class Facts:
     env_vars: set[str]
 
 
+@dataclass
+class Surface:
+    cli: dict[str, dict[str, list[str]]]
+    mcp_tools: dict[str, list[str]]
+    schemas: dict[str, dict[str, list[str]]]
+    agents_md: str
+
+
 def rel(root: Path, path: Path) -> str:
     return path.relative_to(root).as_posix()
 
 
-# ----- facts -------------------------------------------------------------------------
+# ----- facts & surface ---------------------------------------------------------------
 
 
 def load_facts(kirak_cmd: list[str]) -> Facts | None:
@@ -103,6 +111,38 @@ def load_facts(kirak_cmd: list[str]) -> Facts | None:
     if proc.returncode != 0:
         return None
     return facts_from_catalog(json.loads(proc.stdout)["data"])
+
+
+def load_surface(kirak_cmd: list[str]) -> Surface | None:
+    surface_script = Path(__file__).resolve().parent / "surface.py"
+    if not surface_script.is_file():
+        return None
+    # Derive the Python interpreter from kirak_cmd when it is `[python, -m, kirak]`.
+    if len(kirak_cmd) >= 3 and kirak_cmd[1:3] == ["-m", "kirak"]:
+        cmd = [kirak_cmd[0], str(surface_script)]
+    elif kirak_cmd == ["no-such-kirak-command"]:
+        return None
+    else:
+        cmd = [sys.executable, str(surface_script)]
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", timeout=KIRAK_TIMEOUT_S)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if proc.returncode != 0:
+        return None
+    try:
+        return surface_from_dict(json.loads(proc.stdout))
+    except (json.JSONDecodeError, KeyError, TypeError):
+        return None
+
+
+def surface_from_dict(data: dict) -> Surface:
+    return Surface(
+        cli=data.get("cli") or {},
+        mcp_tools=data.get("mcp_tools") or {},
+        schemas=data.get("schemas") or {},
+        agents_md=data.get("agents_md") or "",
+    )
 
 
 def facts_from_catalog(data: dict) -> Facts:
@@ -250,13 +290,135 @@ def check_commands(root: Path) -> list[Problem]:
     return problems
 
 
-def lint(root: Path, facts: Facts | None) -> list[Problem]:
+MCP_TOOL_RE = re.compile(r"\bkirak_[a-z][a-z0-9_]*\b")
+NON_MCP_KIRAK_IDS = {
+    "kirak_version", "kirak_migrations", "kirak_rate_limits",
+    "kirak_hook", "kirak_scan", "kirak_core", "kirak_dev", "kirak_app",
+}
+PLACEHOLDER_RE = re.compile(r"^(?:<.*>|\[.*\]|\.\.\.|[A-Z][A-Z0-9_]*)$")
+JSON_FENCE_RE = re.compile(r"```json\s*\n(.*?)```", re.DOTALL)
+
+
+def _is_placeholder(token: str) -> bool:
+    return bool(PLACEHOLDER_RE.match(token)) or "<" in token or ">" in token or "|" in token
+
+
+def _check_cli_span(name: str, number: int, span: str, surface: Surface) -> list[Problem]:
+    text = span.strip()
+    if text.startswith("uv run "):
+        text = text[len("uv run "):].strip()
+    if not (text == "kirak" or text.startswith("kirak ")):
+        return []
+    try:
+        tokens = shlex.split(text)
+    except ValueError:
+        return []
+    if not tokens or tokens[0] != "kirak":
+        return []
+    tokens = tokens[1:]
+    if not tokens:
+        return []
+
+    problems: list[Problem] = []
+    cur = ""
+    i = 0
+    # Walk command/subcommand words until flags or placeholders.
+    while i < len(tokens):
+        tok = tokens[i]
+        if tok.startswith("-") or _is_placeholder(tok):
+            break
+        entry = surface.cli.get(cur)
+        if entry is None:
+            break
+        subs = entry.get("subcommands") or []
+        if tok in subs:
+            cur = f"{cur} {tok}".strip()
+            i += 1
+            continue
+        # If `cur` is a group with subcommands (e.g. `db`, `dev`, `integrations`, `mcp`),
+        # an unknown word here is an unknown subcommand (unless it's a leaf command with args).
+        if subs or cur == "":
+            cmd_label = f"kirak {cur} {tok}".strip()
+            problems.append(Problem("unknown_command", ERROR, name, number,
+                                    f"unknown command '{cmd_label}' (not in installed Kirak CLI)"))
+            return problems
+        break
+
+    valid_flags = set((surface.cli.get(cur) or {}).get("flags") or [])
+    for tok in tokens[i:]:
+        if not tok.startswith("-") or tok in ("-", "--"):
+            continue
+        flag = tok.split("=", 1)[0]
+        if _is_placeholder(flag) or flag == "--...":
+            continue
+        if flag not in valid_flags:
+            cmd_label = f"kirak {cur}".strip()
+            problems.append(Problem("unknown_flag", ERROR, name, number,
+                                    f"unknown flag '{flag}' for '{cmd_label}'"))
+    return problems
+
+
+def _infer_schema_kind(obj: dict) -> str | None:
+    keys = set(obj.keys())
+    if ("schema" in keys or "table" in keys) and ("access" in keys or "schema" in keys):
+        return "model"
+    if "modules" in keys and "database" in keys:
+        return "manifest"
+    if "instructions" in keys and "tools" in keys:
+        return "agent"
+    if "tools" in keys and "name" in keys and "instructions" not in keys:
+        return "mcp"
+    return None
+
+
+def check_surface(root: Path, surface: Surface) -> list[Problem]:
+    problems: list[Problem] = []
+    agents_uses_src = "`src/`" in surface.agents_md and "`hooks/`" not in surface.agents_md
+    for path in skill_text_files(root):
+        name = rel(root, path)
+        text = read_text(path)
+        lines = text.splitlines()
+        for number, line in enumerate(lines, start=1):
+            for match in BACKTICK_RE.finditer(line):
+                problems.extend(_check_cli_span(name, number, match.group(1), surface))
+            for match in MCP_TOOL_RE.finditer(line):
+                tool_name = match.group(0)
+                if tool_name in NON_MCP_KIRAK_IDS:
+                    continue
+                if tool_name not in surface.mcp_tools:
+                    problems.append(Problem("unknown_mcp_tool", ERROR, name, number,
+                                            f"unknown Dev MCP tool '{tool_name}'"))
+            if agents_uses_src and re.search(r"`hooks/`", line):
+                problems.append(Problem("agents_md_conflict", ERROR, name, number,
+                                        "references `hooks/`, but kirak-core AGENTS.md uses `src/`"))
+        for block_match in JSON_FENCE_RE.finditer(text):
+            raw = block_match.group(1).strip()
+            try:
+                obj = json.loads(raw)
+            except json.JSONDecodeError:
+                continue
+            if not isinstance(obj, dict):
+                continue
+            kind = _infer_schema_kind(obj)
+            if kind is None or kind not in surface.schemas:
+                continue
+            allowed = set(surface.schemas[kind].get("top_level") or []) | {"$schema"}
+            line_no = text[:block_match.start()].count("\n") + 1
+            for key in sorted(set(obj.keys()) - allowed):
+                problems.append(Problem("unknown_schema_key", ERROR, name, line_no,
+                                        f"unknown {kind} key '{key}'"))
+    return problems
+
+
+def lint(root: Path, facts: Facts | None, surface: Surface | None = None) -> list[Problem]:
     problems = check_ascii(root) + check_commands(root)
     snippets = shared_snippets(root)
     for folder in iter_skill_folders(root):
         problems += check_frontmatter(root, folder)
         problems += check_structure(root, folder, snippets)
     problems += check_content(root, facts)
+    if surface is not None:
+        problems += check_surface(root, surface)
     if facts is None:
         problems.append(Problem("facts_unchecked", WARNING, SRC, 0,
                                 "kirak not available: copied-fact checks skipped (install kirak or pass --kirak)"))
@@ -275,7 +437,8 @@ def main(argv: list[str] | None = None) -> int:
 
     kirak_cmd = shlex.split(args.kirak) if args.kirak else [sys.executable, "-m", "kirak"]
     facts = load_facts(kirak_cmd)
-    problems = lint(args.root, facts)
+    surface = load_surface(kirak_cmd)
+    problems = lint(args.root, facts, surface)
     errors = [p for p in problems if p.severity == ERROR]
     if args.json:
         print(json.dumps({"ok": not errors, "problems": [asdict(p) for p in problems]}, indent=2))

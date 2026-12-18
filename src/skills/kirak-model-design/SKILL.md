@@ -15,7 +15,7 @@ migrations from it. There is no generated code to edit.
 
 ## Get the facts first
 
-- `kirak schema --print model --json` -- every key a model file accepts, with
+- `kirak schema --print model` -- every key a model file accepts, with
   its type, default and description: field types, field properties, model
   properties. Read it instead of assuming.
 - `kirak info --json` -- the models the project already has and how they are
@@ -27,8 +27,10 @@ migrations from it. There is no generated code to edit.
   `"$schema"` key the project's other model files use, so editors validate it.
 - Model and table names: plural snake_case (`order_items`). Field names: snake
   case. Relationship fields end in `_id`.
-- Do not declare the fields Kirak manages itself (the id and the timestamps);
-  the schema lists them as reserved.
+- Do not declare the fields Kirak manages itself (`id`, timestamps, and
+  soft-delete); the schema lists them (including `or` and `or_groups`) as
+  reserved. Kirak uses UUIDv7 IDs by default, so foreign-key fields take the
+  related model's ID type.
 
 ## Designing the schema
 
@@ -41,6 +43,9 @@ migrations from it. There is no generated code to edit.
 - **Enumerations:** `enum` on a string field instead of free text when the set
   of values is known (statuses, categories).
 - **`unique`** for natural keys (a slug, an SKU, an email in your own table).
+- **Indexes (required):** every model must declare at least one `indexes`
+  entry (missing it fails validation with `index_missing`). Index the columns
+  your queries, access conditions, and `ORDER BY` clauses filter or sort by.
 - **`searchable`** only on text the users actually search; it widens full-text
   search, not filtering (every field can be filtered).
 - **Relationships:** put the foreign key on the "many" side (`comments.post_id`
@@ -52,7 +57,10 @@ migrations from it. There is no generated code to edit.
   a table with no public endpoints, used from hooks and jobs.
 - **Secrets never go in a model** as plain fields readable by users. A
   credential the app must store belongs in `.env`; per-user sensitive data
-  gets field-level rules (`access.fields`) or a password field type.
+  gets field-level rules (`access.fields`).
+- **Tenant isolation:** set the model's `tenant` key (for example
+  `"tenant": "company_id"`) rather than hand-wiring claims; see
+  `kirak-access-control`.
 - **Computed values** (a count, a total, a word count) are not stored unless
   they must be queried or sorted: compute them in an `after_fetch` hook, or
   aggregate with `kirak.graphql()` (see `kirak-custom-logic`).
@@ -67,17 +75,18 @@ denies everything, and `kirak validate --strict` rejects it. Follow
 
 - Adding a nullable or defaulted field is safe. Adding a required field to a
   table with rows needs a default (or a data step) -- say so to the developer.
-- Renaming or removing a field or model drops data in the generated migration.
-  Confirm with the developer before doing it, and review the SQL
-  (`kirak-migrations`).
+- Renaming a field: set `renamed_from` on the new field so `makemigrations`
+  renames the column in place instead of dropping and re-adding it. Removing
+  a field or model drops data; confirm with the developer before doing it, and
+  review `data.drops` (`kirak-migrations`).
 - Changing a type may fail on existing data; check the dry-run SQL.
 
 ## Workflow
 
 1. Draft the model in memory, then check it without writing:
-   `kirak validate models --file draft.json --json`, or
-   `kirak validate --override model:<name>=draft.json --json` to check one
-   model file against the rest of the project.
+   `kirak validate models --file draft.json --json`,
+   `kirak validate --override model:<name>=draft.json --json`, or Dev MCP
+   `kirak_validate(drafts={"model:<name>": ...}, strict=True)`.
 2. Write the file.
 3. `kirak validate --strict --json` -- fix every problem by its `code`.
 4. Continue with `kirak-migrations`.

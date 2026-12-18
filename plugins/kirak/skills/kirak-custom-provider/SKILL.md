@@ -26,9 +26,18 @@ version the project runs on -- never one installed elsewhere:
 Ask Kirak for facts instead of guessing them. `--json` gives one document:
 `{"kirak_version", "command", "ok", "data", "problems"}`; exit code 0 means
 no errors, 1 means `problems` has errors (each with a stable `code`), 2 means
-the command was used wrongly. When the `kirak-dev` MCP tools are available
-(`kirak_project_info`, `kirak_catalog`, `kirak_validate`, ...), call them
-instead: they return the same JSON.
+the command was used wrongly. When the `kirak-dev` MCP tools are available (`kirak_project_info`,
+`kirak_catalog`, `kirak_validate`, `kirak_fmt`, ...), call them instead: they
+return the same JSON, and `kirak_validate` can check `drafts` in memory before
+writing files. The plugin's bundled launcher starts `kirak dev mcp` with
+`--read-only --features facts,debug` by default (13 tools); for `deploy` tools
+or `kirak_fmt`, use the CLI or register `kirak dev mcp` without `--read-only`.
+
+| Group | Dev MCP tools | CLI equivalent |
+|---|---|---|
+| `facts` | `kirak_project_info`, `kirak_catalog`, `kirak_schema`, `kirak_validate`, `kirak_env`, `kirak_migration_status`, `kirak_migration_preview`, `kirak_upgrade_check`, `kirak_fmt` | `info`, `modules`/`providers`/`catalog`, `schema --print`, `validate`, `env`, `db status`, `db makemigrations --dry-run`, `upgrade check`, `fmt` |
+| `debug` | `kirak_recent_errors`, `kirak_recent_requests`, `kirak_request_trace`, `kirak_recent_agent_runs`, `kirak_api_docs` | monitoring store / `kirak.log` / `GET /docs` |
+| `deploy` | `kirak_deploy`, `kirak_deploy_options`, `kirak_claim_code`, `kirak_login`, `kirak_logout`, `kirak_env_push`, `kirak_logs` | `deploy`, `deploy --options`, `deploy claim-code`, `login`, `logout`, `env push`, `logs` |
 
 ## Kirak first (always)
 
@@ -70,7 +79,7 @@ instead: they return the same JSON.
    `create` too (`user_id = {user_id}` there makes Kirak fill in the owner,
    so clients cannot create rows for someone else) and on every read,
    `access.fields` for sensitive fields, `destroy` for admins only. Check with
-   `kirak validate --strict --json`.
+   `kirak validate --strict --code --json`.
 8. **Never change the installed Kirak package** (no edits, patches or
    monkeypatching). If Kirak itself lacks something, tell the developer.
 

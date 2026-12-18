@@ -16,7 +16,7 @@ agent exactly as they protect it from the user.
 
 ## Get the facts first
 
-- `kirak schema --print agent --json` -- every key an agent file accepts.
+- `kirak schema --print agent` -- every key an agent file accepts.
 - `kirak catalog --json` -- the AI model providers (the `provider:model`
   prefixes, their pip extra, and the API key variable each SDK reads).
 - `kirak modules ai --json` and `kirak modules vector --json` -- settings,
@@ -32,23 +32,31 @@ agent exactly as they protect it from the user.
 3. **Tools: least privilege.** Give the agent only the tools its job needs;
    a tool the agent must not use is left out (no flag makes a listed tool
    safe). Two kinds:
-   - **Native tools** name one Kirak operation: a model's CRUD operation
-     (`"Customer.fetch"`, `"Orders.create"`) or a module operation from
-     `kirak modules NAME --json` (`"Vector.search"`). They run under the
+   - **Native tools** are entries in the `tools` map keyed by tool name, each
+     with `operation` (for example `"orders.fetch"`, `"payments.refund_payment"`,
+     or `"graphql"`), `fixed` (values the model cannot change), and `params`
+     (JSON Schema constraints on the remaining parameters). They run under the
      caller's identity, so the model's `access` rules apply; never widen a
      model's rules for an agent.
    - **Custom tools** (`@kirak.agent("<name>").tool`) for anything more than one
      operation: several models, a calculation, a multi-step write. Their body
      calls the facade (`kirak.fetch`, `kirak.graphql`, ...) and also runs as
      the caller.
-4. **Parameters:** declare each native tool's `parameters` (JSON Schema) and
-   type every custom tool's arguments, so the LLM passes validated values;
-   pin values the agent must not choose (an index name) in the schema. Start
-   a native tool's `parameters` from the operation's `params` in
-   `kirak modules NAME --json`, keeping only what the agent needs. Operations
-   with `tool_safe: false` (webhooks, file uploads, browser redirect flows)
-   are not agent tools; give an agent a `destructive` one only with
-   `requires_confirmation`.
+4. **Confirmations & constraints:** write and destructive operations default
+   to `requires_confirmation: true` (read operations default to `false`;
+   `graphql` mutations require `requires_confirmation: true`). Guest agents
+   cannot have confirmation tools. Operations with `tool_safe: false`
+   (webhooks, file uploads, browser redirect flows) are not agent tools. Pin
+   values the agent must not choose (an index name, `integration`, `path`) in
+   `fixed` and constrain the rest in `params`. Type every custom tool's
+   arguments.
+5. **Who may call it:** set `access` deliberately; public (`Guest`) agents
+   need a strict `rate_limit_per_minute` and a `max_budget_usd`.
+6. **Cost, models, attachments & loops:** set `max_turns`, `max_budget_usd`,
+   `fallback_model`, and `thinking` where needed; use `ends_run` on terminal
+   tools. `kirak.ai.prompt` and `kirak.ai.run_agent` accept `attachments`
+   (images and PDFs in storage, read as the caller). Add a reviewer model and
+   rubric only when output quality must be checked.
 5. **Who may call it:** set `access` deliberately; public (`Guest`) agents
    need a strict `rate_limit_per_minute` and a `max_budget_usd`.
 6. **Cost and loops:** set `max_turns` and `max_budget_usd`; add a reviewer

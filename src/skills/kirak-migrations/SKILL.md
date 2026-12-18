@@ -18,45 +18,57 @@ write the schema change by hand and never connect to the database yourself.
 1. **Validate first.** `kirak validate --strict --json` must have no errors;
    a migration from invalid models is wrong.
 2. **Preview.** `kirak db makemigrations --dry-run --json`. `data.changes`
-   says whether anything changed; the SQL for both databases and `notes`
-   (new table, new field, dropped field, type change) are listed. Nothing is
-   written and no database is needed.
+   says whether anything changed; `data.drops` lists removed tables/columns,
+   `data.refused` lists unsafe changes (`unsafe_change`), and `notes` summarizes
+   the diff. Nothing is written and no database is needed (even on a brand-new
+   project).
 3. **Review the SQL** against what you meant to change. Stop and ask the
    developer when it contains:
-   - a dropped table or column, or a rename (which is a drop plus an add) --
-     that deletes data;
-   - a type change on a column that holds data;
-   - a new required column on a table that already has rows, with no
-     default.
-4. **Generate** with a descriptive name: `kirak db makemigrations add-comments`.
-5. **Apply** to the local development database: `kirak db migrate`.
+   - `data.drops` (a dropped table or column -- pass `--allow-data-loss` only
+     after the developer agrees to lose that data);
+   - a field rename without `renamed_from` (which drops and re-adds instead of
+     renaming in place);
+   - `data.refused` / `unsafe_change` (type change, nullability/default/unique
+     change): use `--review` to write a `-- kirak: needs review` file and
+     finish the data migration by hand.
+4. **Generate** with a descriptive name: `kirak db makemigrations add-comments`
+   (or `kirak db makemigrations` on a new project for `initial`).
+5. **Apply** to the local development database: `kirak db migrate` (or start
+   with `kirak run --migrate`).
 6. **Check:** `kirak db status --json` -- nothing pending, nothing modified.
+   For a deployed instance: `kirak db status --deployed --instance NAME --json`.
 
-A brand-new project uses `kirak db init` once instead of steps 4-5; after that,
-always `makemigrations` + `migrate`.
+In CI, `kirak db makemigrations --check --json` exits 1 (`models_not_migrated`)
+if models changed without a migration.
 
 ## Rules
 
-- **Never edit an applied migration.** `kirak db status` reports it as
-  modified. Make a new migration instead.
+- **Never edit an applied migration.** `kirak db migrate` refuses modified
+  applied migrations (`migration_modified`) and transaction control statements
+  (`migration_statement_refused`). Make a new migration instead.
 - **Only the local development database.** Before `kirak db migrate` against
   any database that is not local (staging, production, a shared host), ask the
   developer and show them the SQL.
 - **Never run `kirak db reset`** unless the developer explicitly asks for it,
   and only on a local database. It drops every table.
-- **No hand-written DDL through Python or a database client.** If a change
-  needs custom SQL (a special index, a data backfill), put it in the generated
-  migration file before applying it and tell the developer.
-- **Keep both engines in mind.** Each migration carries MySQL and PostgreSQL
-  SQL; only the one matching `kirak.json` runs. Review the one the project
-  uses; if the developer deploys to the other engine too, review both.
+- **Custom SQL uses `--empty`.** For data fixes, extra indexes, or constraints
+  models cannot express, run `kirak db makemigrations NAME --empty` instead of
+  editing a generated model migration.
+- **Keep all engines in mind.** Each migration carries MySQL, PostgreSQL, and
+  SQLite SQL; only the one matching `kirak.json` runs.
 - Commit the migration files and `models_snapshot.json` together with the
-  model change.
+  model change. If git conflicts on `migrations/models_snapshot.json`, run
+  `kirak db makemigrations --merge`.
 
 ## When something fails
 
-- `no_snapshot` from the dry run: the project has never been initialised; use
-  `kirak db init`.
+- `no_snapshot` from the dry run: migration files exist without their
+  `migrations/models_snapshot.json`; restore the snapshot from git rather than
+  regenerating.
+- `drops_need_confirmation`: confirm each item in `data.drops` with the
+  developer before re-running with `--allow-data-loss`.
+- `unsafe_change`: use `--review`, write the data backfill/transition, and
+  remove the `-- kirak: needs review` marker before migrating.
 - The database refuses the SQL (for example existing rows violate a new
   constraint): do not edit the applied files; fix the data or the model with
   the developer, then generate a new migration.

@@ -112,12 +112,16 @@ def test_committed_output_is_current():
 def test_all_tool_outputs(kit):
     write(kit / "src" / "hooks" / "kirak_hook.py", "print('hook')\n")
     write(kit / "src" / "hooks" / "kirak-hook.sh", "exit 0\n")
+    write(kit / "src" / "mcp" / "kirak-mcp.sh", "exit 0\n")
     write(kit / "src" / "rules" / "kirak.md", "# Kirak\n\nRules for Kirak {{min_kirak}}.\n")
     write(kit / "src" / "vendor" / "codex" / "extension.json", '{"interface": {"displayName": "Kirak"}}\n')
     build.build(kit, kit)
     pkg = kit / "plugins" / "kirak"
     root_manifest = load(pkg / "plugin.json")
     assert root_manifest["extensions"]["com.openai"]["hooks"] == "./codex-hooks.json"
+    assert load(pkg / ".mcp.json")["mcpServers"]["kirak-dev"]["args"] == ["${CLAUDE_PLUGIN_ROOT}/mcp/kirak-mcp.sh"]
+    assert load(pkg / "mcp.json")["mcpServers"]["kirak-dev"]["args"] == ["${PLUGIN_ROOT}/mcp/kirak-mcp.sh"]
+    assert load(kit / "plugins" / "kirak-antigravity" / "mcp_config.json")["mcpServers"]["kirak-dev"]["args"] == ["${PLUGIN_ROOT}/mcp/kirak-mcp.sh"]
     codex = load(pkg / "codex-hooks.json")["hooks"]
     assert "commandWindows" in codex["PostToolUse"][0]["hooks"][0]
     cursor = load(pkg / ".cursor-plugin" / "plugin.json")

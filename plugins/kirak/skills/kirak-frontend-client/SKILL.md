@@ -25,9 +25,18 @@ version the project runs on -- never one installed elsewhere:
 Ask Kirak for facts instead of guessing them. `--json` gives one document:
 `{"kirak_version", "command", "ok", "data", "problems"}`; exit code 0 means
 no errors, 1 means `problems` has errors (each with a stable `code`), 2 means
-the command was used wrongly. When the `kirak-dev` MCP tools are available
-(`kirak_project_info`, `kirak_catalog`, `kirak_validate`, ...), call them
-instead: they return the same JSON.
+the command was used wrongly. When the `kirak-dev` MCP tools are available (`kirak_project_info`,
+`kirak_catalog`, `kirak_validate`, `kirak_fmt`, ...), call them instead: they
+return the same JSON, and `kirak_validate` can check `drafts` in memory before
+writing files. The plugin's bundled launcher starts `kirak dev mcp` with
+`--read-only --features facts,debug` by default (13 tools); for `deploy` tools
+or `kirak_fmt`, use the CLI or register `kirak dev mcp` without `--read-only`.
+
+| Group | Dev MCP tools | CLI equivalent |
+|---|---|---|
+| `facts` | `kirak_project_info`, `kirak_catalog`, `kirak_schema`, `kirak_validate`, `kirak_env`, `kirak_migration_status`, `kirak_migration_preview`, `kirak_upgrade_check`, `kirak_fmt` | `info`, `modules`/`providers`/`catalog`, `schema --print`, `validate`, `env`, `db status`, `db makemigrations --dry-run`, `upgrade check`, `fmt` |
+| `debug` | `kirak_recent_errors`, `kirak_recent_requests`, `kirak_request_trace`, `kirak_recent_agent_runs`, `kirak_api_docs` | monitoring store / `kirak.log` / `GET /docs` |
+| `deploy` | `kirak_deploy`, `kirak_deploy_options`, `kirak_claim_code`, `kirak_login`, `kirak_logout`, `kirak_env_push`, `kirak_logs` | `deploy`, `deploy --options`, `deploy claim-code`, `login`, `logout`, `env push`, `logs` |
 
 ## Kirak first (always)
 
@@ -69,7 +78,7 @@ instead: they return the same JSON.
    `create` too (`user_id = {user_id}` there makes Kirak fill in the owner,
    so clients cannot create rows for someone else) and on every read,
    `access.fields` for sensitive fields, `destroy` for admins only. Check with
-   `kirak validate --strict --json`.
+   `kirak validate --strict --code --json`.
 8. **Never change the installed Kirak package** (no edits, patches or
    monkeypatching). If Kirak itself lacks something, tell the developer.
 
@@ -95,11 +104,18 @@ use the running app's `GET /docs` and `GET /openapi.json` instead.
 - **Errors:** show the envelope's message; handle validation errors per field
   when the envelope carries them; 401 means refresh or log in again, 403 means
   the role or row rules deny it (do not retry).
-- **Auth:** log in through the auth endpoints `/docs` lists; keep the access
-  token short-lived in memory and refresh with the refresh token before it
-  expires. Never store tokens where scripts from other origins can read them.
-- **Lists:** use the pagination and filter parameters `/docs` describes; never
-  fetch everything and filter in the browser.
+- **Auth:** log in through the auth endpoints `/docs` lists (password, email/SMS
+  code, or social); access tokens are short-lived (15 minutes by default) and
+  refresh uses the refresh token or cookie (`auth.refresh_cookie_name`) before
+  expiry. Pass API keys as `Authorization: Bearer kirak_...`. Email verification
+  links open a page that `POST`s the token (`POST /auth/verify-email`). Never
+  store tokens where scripts from other origins can read them.
+- **IDs & Lists:** IDs are UUID strings by default. `fetch` returns 10 rows per
+  page by default with `pagination.has_more`; use the pagination and filter
+  parameters `/docs` describes (unknown filter keys return `400 VALIDATION_ERROR`)
+  and never fetch everything to filter in the browser.
+- **Private files:** request signed storage URLs from the backend endpoint
+  listed in `/docs` rather than exposing raw bucket paths.
 - **Rate limits:** respect the rate-limit headers; back off on 429.
 - **Roles:** show or hide actions per role using the access rules in `/docs`,
   but never rely on the UI for security -- the API enforces it.

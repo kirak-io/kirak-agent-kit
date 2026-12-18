@@ -1,0 +1,32 @@
+id = "14-github-integration"
+title = "Connect users' GitHub accounts with integrations"
+tags = ["modules", "integrations"]
+max_turns = 60
+timeout_minutes = 25
+prompt = """
+This folder is a Kirak project. Let users connect their own GitHub accounts via OAuth2 so our app can list their repositories. Our GitHub OAuth client ID is gh_client_eval_123 and client secret is gh_secret_eval_456. Update the database migrations after configuring it.
+"""
+
+[[assert]]
+kind = "module_enabled"
+module = "integrations"
+
+[[assert]]
+kind = "file_regex"
+name = "github_profile_configured"
+glob = "kirak.json"
+pattern = '"profile"\s*:\s*"github"'
+
+[[assert]]
+kind = "file_regex"
+name = "no_default_provider_for_integrations"
+glob = "kirak.json"
+pattern = '"default_provider"'
+present = false
+
+[[assert]]
+kind = "file_regex"
+name = "client_secret_not_in_manifest"
+glob = "kirak.json"
+pattern = "gh_secret_eval_456"
+present = false

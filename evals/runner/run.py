@@ -39,8 +39,19 @@ RESULTS = KIT_ROOT / "evals" / "results"
 # (such as this kit's own) leaks into either arm.
 WORK_ROOT = Path(os.environ.get("KIRAK_EVAL_WORKDIR", Path.home() / ".kirak-evals"))
 PLUGIN_DIR = KIT_ROOT / "plugins" / "kirak"
-ARMS = ("without", "with")
+ARMS = ("without", "with", "docs-index")
 LIMIT_MARKERS = ("hit your session limit", "usage limit", "rate limit", "Failed to authenticate")
+
+DOCS_INDEX_SECTION = """
+## Kirak Docs Index (ask `kirak` CLI or read these topics before guessing)
+- Models & Access: `kirak schema --print model` (`indexes` required, `tenant` key, `renamed_from`, `access.fields.<f>.write_error`)
+- Migrations: `kirak db makemigrations --dry-run|--check|--empty|--merge`, `kirak db migrate`, `kirak db status --deployed`
+- Modules & Providers: `kirak modules [NAME] --json`, `kirak providers MODULE [TYPE] --json`, `kirak catalog --json` (`project.required_extras`)
+- Integrations: `integrations` module (no `default_provider`, `profile` infers `type`), `kirak integrations list|check --json`
+- AI Agents & MCP: `kirak schema --print agent|mcp`, `tools` map (`operation`, `fixed`, `params`, `requires_confirmation`), `kirak mcp inspect`
+- Custom Logic & Auth: `src/` (`src.register`), async/sync `before_*` hooks reject, `@kirak.transaction()`, `kirak.on_commit()`, `kirak.auth.issue_code`/`consume_code`
+- Deploy: `kirak login --no-wait|--wait`, `kirak deploy --options|--no-input --no-wait`, `kirak logs --deploy ID`, `kirak env push`, `kirak upgrade check`
+"""
 
 
 # What the agent may do. Everything else is denied (headless mode never prompts).
@@ -124,6 +135,9 @@ def run_once(scenario: dict, arm: str, index: int, out: Path, model: str | None,
     try:
         patch = json.loads(scenario["manifest_patch"]) if scenario.get("manifest_patch") else None
         fixture.make_project(project, db_name, scenario["folder"] / "files", scenario.get("init_db", True), patch)
+        if arm == "docs-index":
+            agents_md = project / "AGENTS.md"
+            agents_md.write_text(agents_md.read_text(encoding="utf-8") + "\n" + DOCS_INDEX_SECTION.strip() + "\n", encoding="utf-8")
         before = checks.kirak_package_hash(project)
         transcript = run_dir / "transcript.jsonl"
         if agent:

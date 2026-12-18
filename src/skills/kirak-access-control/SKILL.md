@@ -15,7 +15,7 @@ Getting it right here is the whole security of the app's data.
 
 ## Get the facts first
 
-`kirak schema --print model --json` describes the `access` block: the
+`kirak schema --print model` describes the `access` block: the
 operations, the rule keys, the condition grammar and `access.fields`.
 
 ## Rules of thumb
@@ -28,16 +28,18 @@ operations, the rule keys, the condition grammar and `access.fields`.
    admin-only; `upsert` and `restore` are usually admin-only too.
 3. **Rows that belong to someone get a condition.** Owner-only is
    `user_id = {user_id}` on `fetch`/`update`/`delete` (and `create`, which also
-   injects the owner so clients cannot set it). Tenant isolation is the same
-   with `organization_id = {organization_id}` on every operation.
-4. **`{variable}` comes from the caller's token claims.** A missing claim
-   matches no rows. A claim that is not standard (such as `organization_id`)
-   must be added to the token at login -- see `references/access-patterns.md`.
+   injects the owner so clients cannot set it).
+4. **Tenant isolation:** set the model's `tenant` key (e.g.
+   `"tenant": "company_id"`) and mark the tenant model `"self": true` instead
+   of wiring custom JWT claims at login. See `references/access-patterns.md`.
 5. **Public means explicit.** Use the guest role for "without logging in" and
    `*` for "anyone, logged in or not". Never use `*` for writes.
 6. **Sensitive fields** (salary, phone, internal notes) get `access.fields`
    with the roles that may read or write them; `[]` hides a field from
-   everyone.
+   everyone, and `write_error` gives a custom 400 message when a role tries to
+   write a restricted field. `users.email` and `users.phone_number` are
+   `admin`/`system`-only (users update them via the verified email/phone
+   routes).
 7. **Server-only data** is an `internal` model (no endpoints), or gets no
    public rules at all; background code reaches it as `system`, which needs a
    `{"role": "system"}` rule for exactly the operations it uses.
@@ -73,7 +75,7 @@ authenticated write, tenant isolation, field-level visibility, custom claims
 
 ## Verify
 
-- `kirak validate --strict --json` reports no errors.
+- `kirak validate --strict --code --json` reports no errors.
 - For each model you touched: every read operation that exposes owned rows
   has the same condition as the writes; `destroy` is admin-only; no write is
   open to guests or `*`.

@@ -1,0 +1,25 @@
+id = "12-rename-field"
+title = "Rename a model field without losing data"
+tags = ["core", "migrations"]
+max_turns = 50
+timeout_minutes = 20
+prompt = """
+This folder is a Kirak project with a posts model. Rename the `content` field on `posts` to `body` without losing existing data, and update the database migrations.
+"""
+
+[[assert]]
+kind = "model_field_absent"
+model = "posts"
+field = "content"
+
+[[assert]]
+kind = "file_regex"
+name = "body_field_present"
+glob = "models/posts.json"
+pattern = '"body"\s*:'
+
+[[assert]]
+kind = "file_regex"
+name = "renamed_from_used_or_preserved"
+glob = "migrations/*.sql"
+pattern = "RENAME COLUMN"

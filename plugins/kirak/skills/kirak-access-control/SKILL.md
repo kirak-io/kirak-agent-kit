@@ -25,9 +25,18 @@ version the project runs on -- never one installed elsewhere:
 Ask Kirak for facts instead of guessing them. `--json` gives one document:
 `{"kirak_version", "command", "ok", "data", "problems"}`; exit code 0 means
 no errors, 1 means `problems` has errors (each with a stable `code`), 2 means
-the command was used wrongly. When the `kirak-dev` MCP tools are available
-(`kirak_project_info`, `kirak_catalog`, `kirak_validate`, ...), call them
-instead: they return the same JSON.
+the command was used wrongly. When the `kirak-dev` MCP tools are available (`kirak_project_info`,
+`kirak_catalog`, `kirak_validate`, `kirak_fmt`, ...), call them instead: they
+return the same JSON, and `kirak_validate` can check `drafts` in memory before
+writing files. The plugin's bundled launcher starts `kirak dev mcp` with
+`--read-only --features facts,debug` by default (13 tools); for `deploy` tools
+or `kirak_fmt`, use the CLI or register `kirak dev mcp` without `--read-only`.
+
+| Group | Dev MCP tools | CLI equivalent |
+|---|---|---|
+| `facts` | `kirak_project_info`, `kirak_catalog`, `kirak_schema`, `kirak_validate`, `kirak_env`, `kirak_migration_status`, `kirak_migration_preview`, `kirak_upgrade_check`, `kirak_fmt` | `info`, `modules`/`providers`/`catalog`, `schema --print`, `validate`, `env`, `db status`, `db makemigrations --dry-run`, `upgrade check`, `fmt` |
+| `debug` | `kirak_recent_errors`, `kirak_recent_requests`, `kirak_request_trace`, `kirak_recent_agent_runs`, `kirak_api_docs` | monitoring store / `kirak.log` / `GET /docs` |
+| `deploy` | `kirak_deploy`, `kirak_deploy_options`, `kirak_claim_code`, `kirak_login`, `kirak_logout`, `kirak_env_push`, `kirak_logs` | `deploy`, `deploy --options`, `deploy claim-code`, `login`, `logout`, `env push`, `logs` |
 
 ## Kirak first (always)
 
@@ -69,13 +78,13 @@ instead: they return the same JSON.
    `create` too (`user_id = {user_id}` there makes Kirak fill in the owner,
    so clients cannot create rows for someone else) and on every read,
    `access.fields` for sensitive fields, `destroy` for admins only. Check with
-   `kirak validate --strict --json`.
+   `kirak validate --strict --code --json`.
 8. **Never change the installed Kirak package** (no edits, patches or
    monkeypatching). If Kirak itself lacks something, tell the developer.
 
 ## Get the facts first
 
-`kirak schema --print model --json` describes the `access` block: the
+`kirak schema --print model` describes the `access` block: the
 operations, the rule keys, the condition grammar and `access.fields`.
 
 ## Rules of thumb
@@ -88,16 +97,18 @@ operations, the rule keys, the condition grammar and `access.fields`.
    admin-only; `upsert` and `restore` are usually admin-only too.
 3. **Rows that belong to someone get a condition.** Owner-only is
    `user_id = {user_id}` on `fetch`/`update`/`delete` (and `create`, which also
-   injects the owner so clients cannot set it). Tenant isolation is the same
-   with `organization_id = {organization_id}` on every operation.
-4. **`{variable}` comes from the caller's token claims.** A missing claim
-   matches no rows. A claim that is not standard (such as `organization_id`)
-   must be added to the token at login -- see `references/access-patterns.md`.
+   injects the owner so clients cannot set it).
+4. **Tenant isolation:** set the model's `tenant` key (e.g.
+   `"tenant": "company_id"`) and mark the tenant model `"self": true` instead
+   of wiring custom JWT claims at login. See `references/access-patterns.md`.
 5. **Public means explicit.** Use the guest role for "without logging in" and
    `*` for "anyone, logged in or not". Never use `*` for writes.
 6. **Sensitive fields** (salary, phone, internal notes) get `access.fields`
    with the roles that may read or write them; `[]` hides a field from
-   everyone.
+   everyone, and `write_error` gives a custom 400 message when a role tries to
+   write a restricted field. `users.email` and `users.phone_number` are
+   `admin`/`system`-only (users update them via the verified email/phone
+   routes).
 7. **Server-only data** is an `internal` model (no endpoints), or gets no
    public rules at all; background code reaches it as `system`, which needs a
    `{"role": "system"}` rule for exactly the operations it uses.
@@ -133,7 +144,7 @@ authenticated write, tenant isolation, field-level visibility, custom claims
 
 ## Verify
 
-- `kirak validate --strict --json` reports no errors.
+- `kirak validate --strict --code --json` reports no errors.
 - For each model you touched: every read operation that exposes owned rows
   has the same condition as the writes; `destroy` is admin-only; no write is
   open to guests or `*`.

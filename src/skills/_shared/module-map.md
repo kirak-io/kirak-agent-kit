@@ -15,5 +15,6 @@ authority; this map only points the way.
 | background jobs, retries, recurring tasks | `scheduler` |
 | LLM prompts, AI agents with tools | `ai` |
 | embeddings, retrieval (RAG) | `vector` |
+| connect users' third-party accounts (OAuth2, API keys, webhooks) | `integrations`: `kirak integrations list --json` |
 | request metrics, errors, audit, AI run records | `monitoring` |
 | give AI agents (own or external) the API's operations as tools | `mcp`: one file per server in `mcp/`, checked by `kirak validate mcp` |

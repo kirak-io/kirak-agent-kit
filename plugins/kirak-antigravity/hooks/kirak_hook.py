@@ -43,7 +43,9 @@ LOCAL_HOSTS = {"", "localhost", "127.0.0.1", "::1", "0.0.0.0", "host.docker.inte
 AUTO_ALLOW_ENV = ("CLAUDE_PLUGIN_OPTION_AUTO_ALLOW_READONLY", "KIRAK_HOOK_AUTO_ALLOW_READONLY")
 TRUE_VALUES = {"1", "true", "yes", "on"}
 
-KIRAK_JSON_RE = re.compile(r"^(kirak(\.local)?\.json|models\.json|models/.+\.json|agents/[^/]+\.json)$")
+KIRAK_JSON_RE = re.compile(
+    r"^(kirak(\.local)?\.json|models\.json|models/.+\.json|agents/[^/]+\.json|mcp/[^/]+\.json|integrations/[^/]+\.json)$"
+)
 SKIP_PY_PARTS = kirak_scan.SKIP_DIRS
 
 GUARDRAILS = """Kirak first: build with kirak.json, models and access rules, modules and providers, hooks,
@@ -52,7 +54,7 @@ kirak.graphql() -- never an own database connection or raw SQL. Own routes run a
 as guest unless the task sets run_as. Never use as_system() to fix a permission error: fix the model's
 access rules. Check providers (kirak providers MODULE --json) before writing
 integration code; none fits -> write a Kirak provider. Settings in kirak.json (custom: for app settings),
-only secrets in .env. Every model gets an access block; validate with kirak validate --strict --json.
+only secrets in .env. Every model gets an access block; validate with kirak validate --strict --code --json.
 Never change the installed Kirak. Use the kirak-* skills."""
 
 # ----- running kirak -----------------------------------------------------------------
@@ -192,7 +194,7 @@ def after_edit(root: Path, rel_paths: List[str]) -> Tuple[Optional[str], Optiona
 def session_context(root: Path) -> str:
     info = kirak(root, ["info"], INFO_TIMEOUT_S) or {}
     data = info.get("data") or {}
-    parts = [f"This is a Kirak project (Kirak {info.get('kirak_version', 'unknown')}, root {root.name}/)."]
+    parts = [f"This is a Kirak project (Kirak {info.get('kirak_version', 'unknown')}, root {root.name}/). Read AGENTS.md and KIRAK.md."]
     stale = (data.get("schemas") or {}).get("stale") or []
     if stale:
         parts.append(f"The schemas in .kirak/ are from another Kirak version ({', '.join(stale)}): run `kirak schema`.")
@@ -205,8 +207,11 @@ def session_context(root: Path) -> str:
 # ----- H4 / H5: before a shell command --------------------------------------------------
 
 SHELL_META_RE = re.compile(r"[;&|<>`\n\r]|\$\(")
-READ_ONLY_FLAGS = {"--json", "--strict", "--dry-run", "--file", "--override", "--extras", "--dir", "-d",
-                   "--env-names-file", "--print"}
+READ_ONLY_FLAGS = {
+    "--json", "--strict", "--code", "--dry-run", "--check", "--file", "--override", "--extras",
+    "--dir", "-d", "--env-names-file", "--print", "--options", "--deployed", "--instance",
+    "--deploy", "--app", "--lines", "-n", "--kind", "-k",
+}
 
 
 def kirak_args(command: str) -> Optional[List[str]]:
@@ -239,15 +244,27 @@ def is_read_only(args: List[str]) -> bool:
     if not words:
         return False
     head = words[0]
-    if head in ("info", "modules", "providers", "catalog", "env", "validate"):
+    if head in ("info", "modules", "providers", "catalog", "validate"):
         return True
+    if head == "env":
+        return words == ["env"]
     if head == "schema":
         return "--print" in flags
+    if head == "deploy":
+        return words == ["deploy"] and "--options" in flags
+    if head == "logs":
+        return words == ["logs"]
+    if head == "integrations":
+        return words == ["integrations", "list"]
+    if head == "mcp":
+        return len(words) >= 2 and words[1] == "inspect"
+    if head == "upgrade":
+        return words == ["upgrade", "check"]
     if head == "db" and len(words) > 1:
         if words[1] == "status":
             return True
         if words[1] == "makemigrations":
-            return "--dry-run" in flags
+            return "--dry-run" in flags or "--check" in flags
     return False
 
 
@@ -262,12 +279,16 @@ def database_is_local(root: Path) -> bool:
     return host.strip().lower() in LOCAL_HOSTS
 
 
-DESTRUCTIVE_RE = re.compile(r"\bkirak(\.exe)?\b.*\bdb\s+(reset|migrate|init)\b")
+DESTRUCTIVE_RE = re.compile(r"\bkirak(\.exe)?\b.*\bdb\s+(reset|migrate)\b")
+DEPLOY_RE = re.compile(r"\bkirak(\.exe)?\b.*\bdeploy\b")
+ENV_PUSH_RE = re.compile(r"\bkirak(\.exe)?\b.*\benv\s+push\b")
+UPGRADE_APPLY_RE = re.compile(r"\bkirak(\.exe)?\b.*\bupgrade\b.*--apply\b")
 
 
 def before_command(root: Path, command: str) -> Tuple[Optional[str], str]:
     """Returns (decision, reason): decision is 'ask', 'allow' or None (no opinion)."""
-    match = DESTRUCTIVE_RE.search(command.replace("\\", "/"))
+    normalized = command.replace("\\", "/")
+    match = DESTRUCTIVE_RE.search(normalized)
     if match:
         verb = match.group(2)
         if verb == "reset":
@@ -275,7 +296,20 @@ def before_command(root: Path, command: str) -> Tuple[Optional[str], str]:
         if not database_is_local(root):
             return "ask", f"kirak db {verb} would change a database that is not local ({'kirak.json'} database.host). Confirm with the developer first."
         return None, ""
+    if ENV_PUSH_RE.search(normalized):
+        return "ask", "kirak env push uploads secrets from .env to Kirak Studio. Confirm with the developer first."
+    if UPGRADE_APPLY_RE.search(normalized):
+        return "ask", "kirak upgrade --apply modifies project files. Confirm with the developer first."
     args = kirak_args(command)
+    if DEPLOY_RE.search(normalized):
+        if args is not None and is_read_only(args):
+            pass  # `kirak deploy --options` is read-only
+        elif "--allow-data-loss" in normalized:
+            return "ask", "kirak deploy --allow-data-loss permanently drops tables or columns in the live database. Confirm the exact drops with the developer first."
+        elif "--discard-studio-changes" in normalized:
+            return "ask", "kirak deploy --discard-studio-changes overwrites Studio UI changes. Confirm with the developer first."
+        else:
+            return "ask", "kirak deploy deploys to a live public endpoint. Confirm with the developer first."
     auto_allow = any(os.environ.get(name, "").strip().lower() in TRUE_VALUES for name in AUTO_ALLOW_ENV)
     if auto_allow and args is not None and is_read_only(args):
         return "allow", "read-only kirak command"

@@ -11,7 +11,7 @@ has no custom-code graders and refuses shell access on native Windows.
 docker run -d --name kirak-eval-pg -e POSTGRES_PASSWORD=kirakeval -p 55432:5432 postgres:16
 
 # wheel cache for fast, offline fixture venvs (kirak comes from ../kirak-core)
-.venv/Scripts/python.exe -m pip wheel -w evals/.cache/wheels "../kirak-core[postgres,payments-stripe,notifications-ses]" python-dotenv pytest httpx
+.venv/Scripts/python.exe -m pip wheel -w evals/.cache/wheels "../kirak-core[postgres,notifications-ses]" python-dotenv pytest httpx
 ```
 
 ## Run

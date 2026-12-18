@@ -43,8 +43,10 @@ rules consistent -- which is why you never call a vendor SDK directly.
 1. Add the module to `modules` in `kirak.json` (auth is always on).
 2. Add an instance under the module's section, from the provider's
    `kirak.json` example: `"providers": {"<instance>": {"type": "<type>", ...}}`
-   and point `default_provider` at it. Instance names are yours (`main`,
-   `transactional`); code and requests select an instance by that name.
+   and point `default_provider` at it (note: `integrations` has no
+   `default_provider` and infers `type` from `profile`). Instance names are
+   yours (`main`, `transactional`); code and requests select an instance by
+   that name.
 3. Install the provider's pip extra into the project's environment (the
    `install_hint` from `kirak providers`).
 4. Secrets: `kirak env --json` now lists the new variables. Put the values in
@@ -71,6 +73,10 @@ rules consistent -- which is why you never call a vendor SDK directly.
   fields, and `openapi.json` their request schemas.
 - React to module events with hooks (`@kirak.payments.hook("after_webhook")`,
   `@kirak.auth.hook("after_register")`), not by polling.
+- Notifications use declared event types and `send_inbox` for in-app inbox
+  messages; auth provides `kirak.auth.issue_code` / `consume_code` for step-up
+  verification in custom routes; payments provides `ensure_plan` for billing
+  plans. Expect lowercase status values in module responses.
 - Payment webhooks are verified by the module; handle the provider-neutral
   event in `after_webhook` and update your models with the facade. Code that
   runs there acts as `system`, so the models it writes need a `system` rule.

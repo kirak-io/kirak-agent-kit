@@ -57,7 +57,7 @@ skills. Steps:
    `create` too (`user_id = {user_id}` there makes Kirak fill in the owner,
    so clients cannot create rows for someone else) and on every read,
    `access.fields` for sensitive fields, `destroy` for admins only. Check with
-   `kirak validate --strict --json`.
+   `kirak validate --strict --code --json`.
 8. **Never change the installed Kirak package** (no edits, patches or
    monkeypatching). If Kirak itself lacks something, tell the developer.
 3. Check the draft before writing it: `kirak validate --override

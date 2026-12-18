@@ -130,3 +130,47 @@ def test_commands_must_not_be_model_invocable(kit):
     assert "command_model_invocable" in codes(lint.lint(kit, FACTS))
     write(kit / "src" / "commands" / "x.md", "---\ndisable-model-invocation: true\ndescription: X\n---\nDo x.\n")
     assert codes(lint.lint(kit, FACTS)) == []
+
+
+SURFACE = lint.Surface(
+    cli={
+        "": {"flags": ["--version", "--help"], "subcommands": ["db", "schema", "validate"]},
+        "db": {"flags": ["--help"], "subcommands": ["makemigrations", "migrate", "status"]},
+        "db makemigrations": {"flags": ["--dry-run", "--json", "--help"], "subcommands": []},
+        "schema": {"flags": ["--print", "--help"], "subcommands": []},
+        "validate": {"flags": ["--strict", "--code", "--json", "--help"], "subcommands": []},
+    },
+    mcp_tools={"kirak_validate": ["strict", "code"], "kirak_project_info": ["directory"]},
+    schemas={"model": {"top_level": ["table", "schema", "access", "indexes", "tenant"], "all_keys": []}},
+    agents_md="- `src/` -- all Python\n",
+)
+
+
+def test_unknown_command_and_flag(kit):
+    skill(kit, GOOD_SKILL.replace("# Example", "# Example\n\nRun `kirak db init`.\n"))
+    assert "unknown_command" in codes(lint.lint(kit, FACTS, SURFACE))
+    skill(kit, GOOD_SKILL.replace("# Example", "# Example\n\nRun `kirak schema --print model --json`.\n"))
+    assert "unknown_flag" in codes(lint.lint(kit, FACTS, SURFACE))
+    skill(kit, GOOD_SKILL.replace("# Example", "# Example\n\nRun `kirak validate --strict --code --json`.\n"))
+    assert codes(lint.lint(kit, FACTS, SURFACE)) == []
+
+
+def test_unknown_mcp_tool(kit):
+    skill(kit, GOOD_SKILL.replace("# Example", "# Example\n\nCall `kirak_does_not_exist`.\n"))
+    assert "unknown_mcp_tool" in codes(lint.lint(kit, FACTS, SURFACE))
+    skill(kit, GOOD_SKILL.replace("# Example", "# Example\n\nCall `kirak_validate`.\n"))
+    assert codes(lint.lint(kit, FACTS, SURFACE)) == []
+
+
+def test_unknown_schema_key_skips_partial_snippets(kit):
+    partial = '```json\n{"role": "admin"}\n```\n'
+    skill(kit, GOOD_SKILL.replace("# Example", f"# Example\n\n{partial}"))
+    assert codes(lint.lint(kit, FACTS, SURFACE)) == []
+    bad_model = '```json\n{"table": "items", "schema": {}, "access": {}, "bogus_key": true}\n```\n'
+    skill(kit, GOOD_SKILL.replace("# Example", f"# Example\n\n{bad_model}"))
+    assert "unknown_schema_key" in codes(lint.lint(kit, FACTS, SURFACE))
+
+
+def test_agents_md_conflict(kit):
+    skill(kit, GOOD_SKILL.replace("# Example", "# Example\n\nPut code in `hooks/`.\n"))
+    assert "agents_md_conflict" in codes(lint.lint(kit, FACTS, SURFACE))

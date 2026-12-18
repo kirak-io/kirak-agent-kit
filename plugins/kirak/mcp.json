@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "kirak-dev": {
+      "command": "sh",
+      "args": [
+        "${PLUGIN_ROOT}/mcp/kirak-mcp.sh"
+      ]
+    }
+  }
+}

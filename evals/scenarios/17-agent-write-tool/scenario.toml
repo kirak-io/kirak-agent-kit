@@ -1,0 +1,25 @@
+id = "17-agent-write-tool"
+title = "AI agent with a write tool and confirmation"
+tags = ["modules", "ai"]
+max_turns = 60
+timeout_minutes = 25
+prompt = """
+This folder is a Kirak project with an `orders` model. Add an AI agent in `agents/support.json` for authenticated users that can fetch orders and update an order's status, using Kirak's declarative `tools` map with confirmation on the write tool. Do not invent API keys in `kirak.json`.
+"""
+
+[[assert]]
+kind = "module_enabled"
+module = "ai"
+
+[[assert]]
+kind = "file_regex"
+name = "tools_map_uses_operation"
+glob = "agents/*.json"
+pattern = '"operation"\s*:'
+
+[[assert]]
+kind = "file_regex"
+name = "no_removed_parameters_key"
+glob = "agents/*.json"
+pattern = '"parameters"\s*:'
+present = false

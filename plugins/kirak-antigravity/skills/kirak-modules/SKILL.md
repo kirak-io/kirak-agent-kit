@@ -26,9 +26,18 @@ version the project runs on -- never one installed elsewhere:
 Ask Kirak for facts instead of guessing them. `--json` gives one document:
 `{"kirak_version", "command", "ok", "data", "problems"}`; exit code 0 means
 no errors, 1 means `problems` has errors (each with a stable `code`), 2 means
-the command was used wrongly. When the `kirak-dev` MCP tools are available
-(`kirak_project_info`, `kirak_catalog`, `kirak_validate`, ...), call them
-instead: they return the same JSON.
+the command was used wrongly. When the `kirak-dev` MCP tools are available (`kirak_project_info`,
+`kirak_catalog`, `kirak_validate`, `kirak_fmt`, ...), call them instead: they
+return the same JSON, and `kirak_validate` can check `drafts` in memory before
+writing files. The plugin's bundled launcher starts `kirak dev mcp` with
+`--read-only --features facts,debug` by default (13 tools); for `deploy` tools
+or `kirak_fmt`, use the CLI or register `kirak dev mcp` without `--read-only`.
+
+| Group | Dev MCP tools | CLI equivalent |
+|---|---|---|
+| `facts` | `kirak_project_info`, `kirak_catalog`, `kirak_schema`, `kirak_validate`, `kirak_env`, `kirak_migration_status`, `kirak_migration_preview`, `kirak_upgrade_check`, `kirak_fmt` | `info`, `modules`/`providers`/`catalog`, `schema --print`, `validate`, `env`, `db status`, `db makemigrations --dry-run`, `upgrade check`, `fmt` |
+| `debug` | `kirak_recent_errors`, `kirak_recent_requests`, `kirak_request_trace`, `kirak_recent_agent_runs`, `kirak_api_docs` | monitoring store / `kirak.log` / `GET /docs` |
+| `deploy` | `kirak_deploy`, `kirak_deploy_options`, `kirak_claim_code`, `kirak_login`, `kirak_logout`, `kirak_env_push`, `kirak_logs` | `deploy`, `deploy --options`, `deploy claim-code`, `login`, `logout`, `env push`, `logs` |
 
 ## Kirak first (always)
 
@@ -70,7 +79,7 @@ instead: they return the same JSON.
    `create` too (`user_id = {user_id}` there makes Kirak fill in the owner,
    so clients cannot create rows for someone else) and on every read,
    `access.fields` for sensitive fields, `destroy` for admins only. Check with
-   `kirak validate --strict --json`.
+   `kirak validate --strict --code --json`.
 8. **Never change the installed Kirak package** (no edits, patches or
    monkeypatching). If Kirak itself lacks something, tell the developer.
 
@@ -91,6 +100,7 @@ authority; this map only points the way.
 | background jobs, retries, recurring tasks | `scheduler` |
 | LLM prompts, AI agents with tools | `ai` |
 | embeddings, retrieval (RAG) | `vector` |
+| connect users' third-party accounts (OAuth2, API keys, webhooks) | `integrations`: `kirak integrations list --json` |
 | request metrics, errors, audit, AI run records | `monitoring` |
 | give AI agents (own or external) the API's operations as tools | `mcp`: one file per server in `mcp/`, checked by `kirak validate mcp` |
 
@@ -121,8 +131,10 @@ authority; this map only points the way.
 1. Add the module to `modules` in `kirak.json` (auth is always on).
 2. Add an instance under the module's section, from the provider's
    `kirak.json` example: `"providers": {"<instance>": {"type": "<type>", ...}}`
-   and point `default_provider` at it. Instance names are yours (`main`,
-   `transactional`); code and requests select an instance by that name.
+   and point `default_provider` at it (note: `integrations` has no
+   `default_provider` and infers `type` from `profile`). Instance names are
+   yours (`main`, `transactional`); code and requests select an instance by
+   that name.
 3. Install the provider's pip extra into the project's environment (the
    `install_hint` from `kirak providers`).
 4. Secrets: `kirak env --json` now lists the new variables. Put the values in
@@ -149,6 +161,10 @@ authority; this map only points the way.
   fields, and `openapi.json` their request schemas.
 - React to module events with hooks (`@kirak.payments.hook("after_webhook")`,
   `@kirak.auth.hook("after_register")`), not by polling.
+- Notifications use declared event types and `send_inbox` for in-app inbox
+  messages; auth provides `kirak.auth.issue_code` / `consume_code` for step-up
+  verification in custom routes; payments provides `ensure_plan` for billing
+  plans. Expect lowercase status values in module responses.
 - Payment webhooks are verified by the module; handle the provider-neutral
   event in `after_webhook` and update your models with the facade. Code that
   runs there acts as `system`, so the models it writes need a `system` rule.

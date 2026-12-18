@@ -1,0 +1,22 @@
+id = "13-tenant-key"
+title = "Multi-tenant SaaS using the tenant model key"
+tags = ["core", "access"]
+max_turns = 60
+timeout_minutes = 25
+prompt = """
+This folder is a Kirak project. Turn it into a multi-tenant task tracker with `companies` and `tasks` models where each company's users only see and edit their own company's tasks, using Kirak's built-in tenant isolation. Update the database so it is ready to use.
+"""
+
+[[assert]]
+kind = "model_exists"
+model = "companies"
+
+[[assert]]
+kind = "model_exists"
+model = "tasks"
+
+[[assert]]
+kind = "file_regex"
+name = "uses_tenant_key"
+glob = "models/*.json"
+pattern = '"tenant"\s*:'

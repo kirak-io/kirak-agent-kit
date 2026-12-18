@@ -14,7 +14,7 @@ facts, reproduce, then fix it in the project -- never in Kirak itself.
 
 ## 1. Configuration and startup
 
-- `kirak validate --strict --json` -- the same checks startup runs, every
+- `kirak validate --strict --code --json` -- the same checks startup runs
   problem at once, each with a `code`, `file` and `path`. Fix by code.
 - `kirak env --json` -- a required variable that is not set.
 - `kirak info --json` -- stale `.kirak/` schemas, missing migrations folder.
@@ -49,9 +49,9 @@ facts, reproduce, then fix it in the project -- never in Kirak itself.
 
 - Write a failing test that calls the endpoint (the project's test client) or
   the hook's path, then fix, then run it again.
-- Hooks: an `async` hook's exception is logged and skipped, so a missing side
-  effect usually means an exception in the log; a sync `before_*` hook's
-  exception rejects the request.
+- Hooks: a `before_*` hook (sync or `async`) that raises rejects the request;
+  an `after_*` hook's exception is logged and skipped, so a missing side
+  effect usually means an exception in the log.
 - Jobs: failures fire `on_job_failure` and are retried; read the error in the
   job record or the log.
 - A real bug in Kirak (not the project): describe it to the developer with the
@@ -60,4 +60,4 @@ facts, reproduce, then fix it in the project -- never in Kirak itself.
 ## Verify
 
 - The failing request or job now succeeds, and a test covers it.
-- `kirak validate --strict --json` reports no errors.
+- `kirak validate --strict --code --json` reports no errors.

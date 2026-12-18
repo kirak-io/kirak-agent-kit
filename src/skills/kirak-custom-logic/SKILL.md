@@ -34,18 +34,22 @@ rung that solves the need:
 
 - Facts: `kirak modules NAME --json` lists a module's hook events and what each
   receives; CRUD events are `before_*`/`after_*` of every operation.
-- Register hooks in the `on_kirak_ready` callback passed to
-  `create_kirak_app` (the scaffolded `main.py` and `hooks/` show where).
+  `create_kirak_app` (the scaffolded `main.py` calls `src.register`).
 - A hook receives the payload (`before_*`) or result (`after_*`) and must
   return it (changed or not).
 - **To reject an operation**, raise a Kirak exception (for example
-  `ValidationError` from `kirak.core.exceptions`) from a **sync** `before_*`
-  hook. An `async` hook cannot reject: its errors are logged and skipped.
+  `ValidationError` from `kirak.core.exceptions`) from a `before_*` hook
+  (both sync and `async` `before_*` hooks reject; `after_*` hooks run after
+  the write).
 - **Side effects** (email, webhooks, external calls) go in `after_*` hooks and
   must not break the request: catch errors. For anything that must happen
   reliably, enqueue a scheduler job from the hook instead of doing the work
   in it -- hooks run outside the operation's transaction and are lost if the
   process stops.
+- **Transactions & commit hooks:** wrap multi-step writes in
+  `async with kirak.transaction():` and register side effects (emails,
+  webhooks, jobs) with `kirak.on_commit(...)` so they only run if the
+  transaction commits.
 - **Computed fields** that are not stored: add them to each record in
   `after_fetch` (and `after_search`), not in the database.
 
@@ -102,7 +106,7 @@ never log them.
 
 ## Verify
 
-- `kirak validate --strict --json` reports no errors.
+- `kirak validate --strict --code --json` reports no errors.
 - The app starts; the behavior works through the API (a test with the
   project's test client, or a request against the running app).
 - No new code opens a database connection, runs raw SQL, imports a

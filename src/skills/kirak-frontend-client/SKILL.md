@@ -35,11 +35,18 @@ use the running app's `GET /docs` and `GET /openapi.json` instead.
 - **Errors:** show the envelope's message; handle validation errors per field
   when the envelope carries them; 401 means refresh or log in again, 403 means
   the role or row rules deny it (do not retry).
-- **Auth:** log in through the auth endpoints `/docs` lists; keep the access
-  token short-lived in memory and refresh with the refresh token before it
-  expires. Never store tokens where scripts from other origins can read them.
-- **Lists:** use the pagination and filter parameters `/docs` describes; never
-  fetch everything and filter in the browser.
+- **Auth:** log in through the auth endpoints `/docs` lists (password, email/SMS
+  code, or social); access tokens are short-lived (15 minutes by default) and
+  refresh uses the refresh token or cookie (`auth.refresh_cookie_name`) before
+  expiry. Pass API keys as `Authorization: Bearer kirak_...`. Email verification
+  links open a page that `POST`s the token (`POST /auth/verify-email`). Never
+  store tokens where scripts from other origins can read them.
+- **IDs & Lists:** IDs are UUID strings by default. `fetch` returns 10 rows per
+  page by default with `pagination.has_more`; use the pagination and filter
+  parameters `/docs` describes (unknown filter keys return `400 VALIDATION_ERROR`)
+  and never fetch everything to filter in the browser.
+- **Private files:** request signed storage URLs from the backend endpoint
+  listed in `/docs` rather than exposing raw bucket paths.
 - **Rate limits:** respect the rate-limit headers; back off on 429.
 - **Roles:** show or hide actions per role using the access rules in `/docs`,
   but never rely on the UI for security -- the API enforces it.

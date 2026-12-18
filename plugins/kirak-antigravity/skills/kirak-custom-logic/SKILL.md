@@ -24,9 +24,18 @@ version the project runs on -- never one installed elsewhere:
 Ask Kirak for facts instead of guessing them. `--json` gives one document:
 `{"kirak_version", "command", "ok", "data", "problems"}`; exit code 0 means
 no errors, 1 means `problems` has errors (each with a stable `code`), 2 means
-the command was used wrongly. When the `kirak-dev` MCP tools are available
-(`kirak_project_info`, `kirak_catalog`, `kirak_validate`, ...), call them
-instead: they return the same JSON.
+the command was used wrongly. When the `kirak-dev` MCP tools are available (`kirak_project_info`,
+`kirak_catalog`, `kirak_validate`, `kirak_fmt`, ...), call them instead: they
+return the same JSON, and `kirak_validate` can check `drafts` in memory before
+writing files. The plugin's bundled launcher starts `kirak dev mcp` with
+`--read-only --features facts,debug` by default (13 tools); for `deploy` tools
+or `kirak_fmt`, use the CLI or register `kirak dev mcp` without `--read-only`.
+
+| Group | Dev MCP tools | CLI equivalent |
+|---|---|---|
+| `facts` | `kirak_project_info`, `kirak_catalog`, `kirak_schema`, `kirak_validate`, `kirak_env`, `kirak_migration_status`, `kirak_migration_preview`, `kirak_upgrade_check`, `kirak_fmt` | `info`, `modules`/`providers`/`catalog`, `schema --print`, `validate`, `env`, `db status`, `db makemigrations --dry-run`, `upgrade check`, `fmt` |
+| `debug` | `kirak_recent_errors`, `kirak_recent_requests`, `kirak_request_trace`, `kirak_recent_agent_runs`, `kirak_api_docs` | monitoring store / `kirak.log` / `GET /docs` |
+| `deploy` | `kirak_deploy`, `kirak_deploy_options`, `kirak_claim_code`, `kirak_login`, `kirak_logout`, `kirak_env_push`, `kirak_logs` | `deploy`, `deploy --options`, `deploy claim-code`, `login`, `logout`, `env push`, `logs` |
 
 ## Kirak first (always)
 
@@ -68,7 +77,7 @@ instead: they return the same JSON.
    `create` too (`user_id = {user_id}` there makes Kirak fill in the owner,
    so clients cannot create rows for someone else) and on every read,
    `access.fields` for sensitive fields, `destroy` for admins only. Check with
-   `kirak validate --strict --json`.
+   `kirak validate --strict --code --json`.
 8. **Never change the installed Kirak package** (no edits, patches or
    monkeypatching). If Kirak itself lacks something, tell the developer.
 
@@ -89,6 +98,7 @@ authority; this map only points the way.
 | background jobs, retries, recurring tasks | `scheduler` |
 | LLM prompts, AI agents with tools | `ai` |
 | embeddings, retrieval (RAG) | `vector` |
+| connect users' third-party accounts (OAuth2, API keys, webhooks) | `integrations`: `kirak integrations list --json` |
 | request metrics, errors, audit, AI run records | `monitoring` |
 | give AI agents (own or external) the API's operations as tools | `mcp`: one file per server in `mcp/`, checked by `kirak validate mcp` |
 
@@ -112,18 +122,22 @@ rung that solves the need:
 
 - Facts: `kirak modules NAME --json` lists a module's hook events and what each
   receives; CRUD events are `before_*`/`after_*` of every operation.
-- Register hooks in the `on_kirak_ready` callback passed to
-  `create_kirak_app` (the scaffolded `main.py` and `hooks/` show where).
+  `create_kirak_app` (the scaffolded `main.py` calls `src.register`).
 - A hook receives the payload (`before_*`) or result (`after_*`) and must
   return it (changed or not).
 - **To reject an operation**, raise a Kirak exception (for example
-  `ValidationError` from `kirak.core.exceptions`) from a **sync** `before_*`
-  hook. An `async` hook cannot reject: its errors are logged and skipped.
+  `ValidationError` from `kirak.core.exceptions`) from a `before_*` hook
+  (both sync and `async` `before_*` hooks reject; `after_*` hooks run after
+  the write).
 - **Side effects** (email, webhooks, external calls) go in `after_*` hooks and
   must not break the request: catch errors. For anything that must happen
   reliably, enqueue a scheduler job from the hook instead of doing the work
   in it -- hooks run outside the operation's transaction and are lost if the
   process stops.
+- **Transactions & commit hooks:** wrap multi-step writes in
+  `async with kirak.transaction():` and register side effects (emails,
+  webhooks, jobs) with `kirak.on_commit(...)` so they only run if the
+  transaction commits.
 - **Computed fields** that are not stored: add them to each record in
   `after_fetch` (and `after_search`), not in the database.
 
@@ -180,7 +194,7 @@ never log them.
 
 ## Verify
 
-- `kirak validate --strict --json` reports no errors.
+- `kirak validate --strict --code --json` reports no errors.
 - The app starts; the behavior works through the API (a test with the
   project's test client, or a request against the running app).
 - No new code opens a database connection, runs raw SQL, imports a

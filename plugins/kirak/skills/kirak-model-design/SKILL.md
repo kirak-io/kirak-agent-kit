@@ -25,9 +25,18 @@ version the project runs on -- never one installed elsewhere:
 Ask Kirak for facts instead of guessing them. `--json` gives one document:
 `{"kirak_version", "command", "ok", "data", "problems"}`; exit code 0 means
 no errors, 1 means `problems` has errors (each with a stable `code`), 2 means
-the command was used wrongly. When the `kirak-dev` MCP tools are available
-(`kirak_project_info`, `kirak_catalog`, `kirak_validate`, ...), call them
-instead: they return the same JSON.
+the command was used wrongly. When the `kirak-dev` MCP tools are available (`kirak_project_info`,
+`kirak_catalog`, `kirak_validate`, `kirak_fmt`, ...), call them instead: they
+return the same JSON, and `kirak_validate` can check `drafts` in memory before
+writing files. The plugin's bundled launcher starts `kirak dev mcp` with
+`--read-only --features facts,debug` by default (13 tools); for `deploy` tools
+or `kirak_fmt`, use the CLI or register `kirak dev mcp` without `--read-only`.
+
+| Group | Dev MCP tools | CLI equivalent |
+|---|---|---|
+| `facts` | `kirak_project_info`, `kirak_catalog`, `kirak_schema`, `kirak_validate`, `kirak_env`, `kirak_migration_status`, `kirak_migration_preview`, `kirak_upgrade_check`, `kirak_fmt` | `info`, `modules`/`providers`/`catalog`, `schema --print`, `validate`, `env`, `db status`, `db makemigrations --dry-run`, `upgrade check`, `fmt` |
+| `debug` | `kirak_recent_errors`, `kirak_recent_requests`, `kirak_request_trace`, `kirak_recent_agent_runs`, `kirak_api_docs` | monitoring store / `kirak.log` / `GET /docs` |
+| `deploy` | `kirak_deploy`, `kirak_deploy_options`, `kirak_claim_code`, `kirak_login`, `kirak_logout`, `kirak_env_push`, `kirak_logs` | `deploy`, `deploy --options`, `deploy claim-code`, `login`, `logout`, `env push`, `logs` |
 
 ## Kirak first (always)
 
@@ -69,13 +78,13 @@ instead: they return the same JSON.
    `create` too (`user_id = {user_id}` there makes Kirak fill in the owner,
    so clients cannot create rows for someone else) and on every read,
    `access.fields` for sensitive fields, `destroy` for admins only. Check with
-   `kirak validate --strict --json`.
+   `kirak validate --strict --code --json`.
 8. **Never change the installed Kirak package** (no edits, patches or
    monkeypatching). If Kirak itself lacks something, tell the developer.
 
 ## Get the facts first
 
-- `kirak schema --print model --json` -- every key a model file accepts, with
+- `kirak schema --print model` -- every key a model file accepts, with
   its type, default and description: field types, field properties, model
   properties. Read it instead of assuming.
 - `kirak info --json` -- the models the project already has and how they are
@@ -87,8 +96,10 @@ instead: they return the same JSON.
   `"$schema"` key the project's other model files use, so editors validate it.
 - Model and table names: plural snake_case (`order_items`). Field names: snake
   case. Relationship fields end in `_id`.
-- Do not declare the fields Kirak manages itself (the id and the timestamps);
-  the schema lists them as reserved.
+- Do not declare the fields Kirak manages itself (`id`, timestamps, and
+  soft-delete); the schema lists them (including `or` and `or_groups`) as
+  reserved. Kirak uses UUIDv7 IDs by default, so foreign-key fields take the
+  related model's ID type.
 
 ## Designing the schema
 
@@ -101,6 +112,9 @@ instead: they return the same JSON.
 - **Enumerations:** `enum` on a string field instead of free text when the set
   of values is known (statuses, categories).
 - **`unique`** for natural keys (a slug, an SKU, an email in your own table).
+- **Indexes (required):** every model must declare at least one `indexes`
+  entry (missing it fails validation with `index_missing`). Index the columns
+  your queries, access conditions, and `ORDER BY` clauses filter or sort by.
 - **`searchable`** only on text the users actually search; it widens full-text
   search, not filtering (every field can be filtered).
 - **Relationships:** put the foreign key on the "many" side (`comments.post_id`
@@ -112,7 +126,10 @@ instead: they return the same JSON.
   a table with no public endpoints, used from hooks and jobs.
 - **Secrets never go in a model** as plain fields readable by users. A
   credential the app must store belongs in `.env`; per-user sensitive data
-  gets field-level rules (`access.fields`) or a password field type.
+  gets field-level rules (`access.fields`).
+- **Tenant isolation:** set the model's `tenant` key (for example
+  `"tenant": "company_id"`) rather than hand-wiring claims; see
+  `kirak-access-control`.
 - **Computed values** (a count, a total, a word count) are not stored unless
   they must be queried or sorted: compute them in an `after_fetch` hook, or
   aggregate with `kirak.graphql()` (see `kirak-custom-logic`).
@@ -127,17 +144,18 @@ denies everything, and `kirak validate --strict` rejects it. Follow
 
 - Adding a nullable or defaulted field is safe. Adding a required field to a
   table with rows needs a default (or a data step) -- say so to the developer.
-- Renaming or removing a field or model drops data in the generated migration.
-  Confirm with the developer before doing it, and review the SQL
-  (`kirak-migrations`).
+- Renaming a field: set `renamed_from` on the new field so `makemigrations`
+  renames the column in place instead of dropping and re-adding it. Removing
+  a field or model drops data; confirm with the developer before doing it, and
+  review `data.drops` (`kirak-migrations`).
 - Changing a type may fail on existing data; check the dry-run SQL.
 
 ## Workflow
 
 1. Draft the model in memory, then check it without writing:
-   `kirak validate models --file draft.json --json`, or
-   `kirak validate --override model:<name>=draft.json --json` to check one
-   model file against the rest of the project.
+   `kirak validate models --file draft.json --json`,
+   `kirak validate --override model:<name>=draft.json --json`, or Dev MCP
+   `kirak_validate(drafts={"model:<name>": ...}, strict=True)`.
 2. Write the file.
 3. `kirak validate --strict --json` -- fix every problem by its `code`.
 4. Continue with `kirak-migrations`.

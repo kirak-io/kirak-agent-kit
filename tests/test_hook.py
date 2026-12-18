@@ -93,10 +93,11 @@ def test_model_change_reminds_about_migration_once(monkeypatch, capsys, project,
 
 def test_python_edit_reports_kirak_first_findings(monkeypatch, capsys, project, tmp_path):
     monkeypatch.setenv("CLAUDE_PLUGIN_DATA", str(tmp_path))
-    hook_file = project / "hooks" / "bad.py"
+    hook_file = project / "src" / "bad.py"
+    hook_file.parent.mkdir(parents=True, exist_ok=True)
     hook_file.write_text("import asyncpg\nimport stripe\n", encoding="utf-8")
     try:
-        reply = run_hook(monkeypatch, capsys, project, "post-edit", edit_event(project, "hooks/bad.py"))
+        reply = run_hook(monkeypatch, capsys, project, "post-edit", edit_event(project, "src/bad.py"))
     finally:
         hook_file.unlink()
     context = reply["hookSpecificOutput"]["additionalContext"]
@@ -157,6 +158,12 @@ def test_read_only_allow_is_opt_in(monkeypatch, capsys, project):
     ".venv/bin/python -m kirak db status --json",
     "uv run kirak db makemigrations --dry-run --json",
     "kirak schema --print model",
+    "kirak env --json",
+    "kirak deploy --options --json",
+    "kirak logs --json",
+    "kirak integrations list --json",
+    "kirak mcp inspect support --json",
+    "kirak upgrade check --json",
     "kirak --version",
 ])
 def test_read_only_commands(command):
@@ -167,6 +174,15 @@ def test_read_only_commands(command):
 @pytest.mark.parametrize("command", [
     "kirak db migrate",
     "kirak db makemigrations add-x",
+    "kirak env push",
+    "kirak env push --json",
+    "uv run kirak env push --json",
+    "kirak deploy",
+    "kirak deploy --json",
+    "kirak deploy --allow-data-loss",
+    "kirak logs --follow",
+    "kirak upgrade --apply",
+    "kirak integrations check github --json",
     "kirak schema",
     "kirak new --here",
     "kirak info --json; rm -rf /",
@@ -227,3 +243,22 @@ def test_antigravity_guards_commands_only(project):
 
 def test_unknown_tool_is_silent(project):
     assert kirak_hook.handle("other", "session-start", project, {}) is None
+
+
+def test_env_push_deploy_and_upgrade_always_ask(monkeypatch, capsys, project):
+    env = {"CLAUDE_PLUGIN_OPTION_AUTO_ALLOW_READONLY": "true"}
+    for cmd in (
+        "kirak env push --json",
+        "uv run kirak env push",
+        "kirak deploy --no-wait --json",
+        "kirak deploy --allow-data-loss",
+        "kirak deploy --discard-studio-changes",
+        "kirak upgrade --apply",
+    ):
+        assert decision(run_hook(monkeypatch, capsys, project, "pre-bash", bash(cmd), env)) == "ask"
+    assert decision(run_hook(monkeypatch, capsys, project, "pre-bash", bash("kirak deploy --options --json"), env)) == "allow"
+
+
+def test_mcp_json_is_matched_by_hook():
+    assert kirak_hook.KIRAK_JSON_RE.match("mcp/orders.json")
+    assert kirak_hook.KIRAK_JSON_RE.match("integrations/github.json")
