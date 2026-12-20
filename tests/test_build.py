@@ -132,7 +132,11 @@ def test_all_tool_outputs(kit):
     assert (pkg / "com.github.copilot" / "hooks" / "hooks.json").is_file()
     assert "applyTo:" in (pkg / "com.github.copilot" / "rules" / "kirak.instructions.md").read_text(encoding="utf-8")
     ag = kit / "plugins" / "kirak-antigravity"
-    assert load(ag / "plugin.json")["$schema"] == build.ANTIGRAVITY_SCHEMA
+    ag_manifest = load(ag / "plugin.json")
+    assert ag_manifest["displayName"] == "Kirak"
+    assert len(ag_manifest["suggestedPrompts"]) == 3
+    assert "$schema" not in ag_manifest
+    assert (ag / "rules" / "AGENTS.md").is_file()
     assert (ag / "skills" / "kirak-example" / "SKILL.md").is_file()
     assert set(load(ag / "hooks.json")["hooks"]) == {"PreToolUse"}
     for rel in build.MARKETPLACE_FILES.values():

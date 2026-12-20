@@ -1,8 +1,8 @@
 # Kirak Agent Kit
 
-Plugins that teach AI coding tools -- Claude Code, Codex, Cursor, GitHub
-Copilot and Google Antigravity -- to build [Kirak](https://kirak.io) backends
-the Kirak way.
+Plugins that teach AI coding tools -- Claude Code, Codex, Grok Build (formerly
+Cursor), GitHub Copilot and Google Antigravity -- to build
+[Kirak](https://kirak.io) backends the Kirak way.
 
 > Status: in development. Not published yet.
 
@@ -32,7 +32,7 @@ project's own `kirak`, so the answers always match the installed version.
 |---|---|---|
 | Claude Code | `/plugin marketplace add kirak-io/kirak-agent-kit`, then `/plugin install kirak@kirak` | checked |
 | Codex | `codex plugin marketplace add kirak-io/kirak-agent-kit`, install `kirak`, trust its hooks in `/hooks` | built from vendor docs |
-| Cursor | add this repository as a plugin source (Marketplace listing pending) | built from vendor docs |
+| Grok Build (formerly Cursor) | add this repository as a plugin source in `/plugin` or `/extensions` (`.cursor-plugin/` and Claude Code format both supported; Marketplace listing pending) | built from vendor docs |
 | GitHub Copilot | VS Code "Chat: Install Plugin From Source" with this repository's URL, or the Copilot CLI marketplace | built from vendor docs |
 | Google Antigravity | copy `plugins/kirak-antigravity/` to `.agents/plugins/` or `~/.gemini/config/plugins/` | built from vendor docs |
 

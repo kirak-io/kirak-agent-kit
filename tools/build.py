@@ -325,12 +325,27 @@ def build_antigravity(root: Path, dest_root: Path, plugin: dict, values: dict[st
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
-    write_json(out / MANIFEST, {"$schema": ANTIGRAVITY_SCHEMA, "name": plugin["name"],
-                                "description": plugin["description"], "version": plugin["version"]})
+    write_json(out / MANIFEST, {
+        "name": plugin["name"],
+        "displayName": "Kirak",
+        "description": plugin["description"],
+        "version": plugin["version"],
+        "author": dict(plugin["author"]),
+        "homepage": plugin["homepage"],
+        "repository": plugin["repository"],
+        "suggestedPrompts": [
+            "Design a new Kirak model with owner-only access rules and indexes",
+            "Check this Kirak project's validation, migrations, and environment setup",
+            "Review my Kirak models, hooks, and custom routes against the checklist",
+        ],
+    })
     build_skills(root, out, values)
+    agents_src = root / SRC / "agents"
+    if agents_src.is_dir():
+        render_tree(agents_src, out / "agents", shared_snippets(root), values, "agents")
     body = rule_body(root, values)
     if body is not None:
-        write_text(out / "rules" / "kirak.md", body)
+        write_text(out / "rules" / "AGENTS.md", body)
     if copy_hook_scripts(root, out):
         write_json(out / "hooks.json", antigravity_hooks())
     if copy_mcp_scripts(root, out):

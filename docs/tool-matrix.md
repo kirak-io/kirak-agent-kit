@@ -44,16 +44,21 @@ root `plugin.json` `extensions."com.openai"` (`interface`, `hooks` ->
 marketplace `.agents/plugins/marketplace.json`. To check: which manifest wins,
 the hook stdin for `apply_patch`, feedback reaching the model, `/hooks` trust.
 
-## Cursor
+## Grok Build (formerly Cursor)
 
-Not checked (not installed on the build machine). Built from vendor docs:
-`.cursor-plugin/plugin.json` (skills, commands, agents, rules, hooks ->
-`cursor-hooks.json` with `"version": 1`), `rules/kirak.mdc` (globs on Kirak
-files), hooks `postToolUse` / `sessionStart` answer with `additional_context`
-(`afterFileEdit` cannot answer), `beforeShellExecution` answers with
-`permission`. To check: whether Cursor also loads the root AP 1.0 manifest,
-the edit tool names and payloads in `postToolUse`, `${CURSOR_PLUGIN_ROOT}`,
-Windows hook shell.
+Not checked (not installed on the build machine). Cursor transitioned into Grok
+Build, which continues to support `.cursor-plugin/plugin.json` (skills,
+commands, agents, rules, hooks -> `cursor-hooks.json` with `"version": 1`,
+`mcpServers` -> `mcp.json`), `rules/kirak.mdc` (globs on Kirak files),
+`${CURSOR_PLUGIN_ROOT}`, and `.cursor-plugin/marketplace.json`, as well as
+native Claude Code plugin compatibility (`.claude-plugin/plugin.json`,
+`.mcp.json`) and local installs under `~/.grok/plugins/` or
+`~/.cursor/plugins/local/`. Hooks `postToolUse` / `sessionStart` answer with
+`additional_context` (`afterFileEdit` cannot answer), `beforeShellExecution`
+answers with `permission`; workspace hooks require `/hooks-trust`. To check:
+whether Grok Build double-loads when `.cursor-plugin/`, `.claude-plugin/`, and
+the root AP 1.0 manifest are all present, the edit tool names and payloads in
+`postToolUse`, `${CURSOR_PLUGIN_ROOT}` vs `${PLUGIN_ROOT}`, Windows hook shell.
 
 ## GitHub Copilot (VS Code, CLI, app)
 
@@ -67,9 +72,13 @@ payload tool names.
 
 ## Google Antigravity
 
-Not checked (not installed on the build machine). Built from vendor docs as a
-separate package `plugins/kirak-antigravity/`: own `plugin.json` `$schema`,
-skills, `rules/kirak.md`, `hooks.json` with only the `PreToolUse`
-`run_command` guard (PostToolUse cannot answer the model; `PreInvocation`
-`injectSteps` format unknown). To check: install route, plugin-root variable,
-`run_command` payload field for the command line.
+Checked 2026-12-20, Antigravity CLI (`agy`), Windows 11, workspace plugin at
+`.agents/plugins/kirak/` (`plugins/kirak-antigravity/`).
+
+| Question | Result | Status |
+|---|---|---|
+| Plugin discovery & layout | `.agents/plugins/kirak/` loaded cleanly (`plugin.json` without `$schema`, `displayName`, `suggestedPrompts`, `skills/`, `agents/`, `rules/AGENTS.md`, `hooks.json`, `mcp_config.json`) | verified |
+| Always-on rules (`rules/AGENTS.md`) | Loaded alongside project `AGENTS.md` and cited verbatim by the agent | verified |
+| Skill triggering | `kirak-model-design`, `kirak-access-control` (+ `references/access-patterns.md`), and `kirak-migrations` all loaded automatically and followed 1.0.13+ conventions (indexes, owner-only `create`, draft validate, `makemigrations` + `migrate`, `KIRAK.md` + `.kirak/spec.json`) | verified |
+| `PreToolUse` `run_command` guard | **Windows caveat**: `hooks.json` calls `sh "${PLUGIN_ROOT}/hooks/kirak-hook.sh"`, which does not fire when `sh` is not on `PATH` (even though `kirak-hook.ps1` is bundled). Agent still refused `kirak db reset` via rules/skills + `--force` | partial |
+| `mcp_config.json` (`kirak-dev` MCP) | **Windows caveat**: `mcp_config.json` calls `"command": "sh"` with `kirak-mcp.sh`, so `kirak-dev` did not load when `sh` is not on `PATH` (even though `kirak-mcp.ps1` is bundled) | verified (issue found) |

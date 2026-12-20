@@ -6,7 +6,7 @@ description: Expose a Kirak app's own models, modules, and GraphQL queries as MC
 # App MCP servers in Kirak
 
 Kirak's `mcp` module serves declarative MCP servers from `mcp/<name>.json` so
-external AI clients (Claude Code, Cursor, VS Code, Codex) can call your app's
+external AI clients (Claude Code, Grok Build / Cursor, VS Code, Codex) can call your app's
 operations under Kirak's access control and rate limits.
 
 ## Running Kirak

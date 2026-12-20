@@ -14,14 +14,10 @@ behalf.
 
 <!-- kirak:include kirak-first -->
 
-## 1. Authenticate without blocking
+## 1. Login only when deploying to an account
 
-- `kirak login --no-wait --json` (or Dev MCP `kirak_login`) starts a browser
-  login and returns `verification_uri` and `user_code`.
-- Show both to the developer, then run `kirak login --wait --json` (or
-  `kirak_login(wait=true)`) until status is `authenticated`.
-- Never run plain `kirak login` in an agent shell: it blocks for up to 15
-  minutes waiting for browser approval.
+- **First deploy without an account (unclaimed preview)**: `kirak deploy --no-input --no-wait --json` works **without logging in** and returns a temporary live URL plus `claim_url` (`kirak deploy claim-code` prints the code). Do **not** run `kirak login` or `kirak deploy --options` first unless the user asks to deploy to their Studio account, choose a paid instance/plan, or already has a linked `.kirak/project.json`.
+- **Account login (non-blocking)**: when login *is* needed, `kirak login --no-wait --json` (or Dev MCP `kirak_login`) starts a browser login and returns `verification_uri` and `user_code`. Show both to the developer, then run `kirak login --wait --json` (or `kirak_login(wait=true)`) until status is `authenticated`. Never run plain `kirak login` in an agent shell (it blocks for up to 15 minutes).
 
 ## 2. Pre-flight before deploying
 
