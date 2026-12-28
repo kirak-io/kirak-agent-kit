@@ -1,5 +1,5 @@
 """
-Skill trigger checks (plan AK3.3): does each prompt load the right kirak-* skill?
+Skill trigger checks: does each prompt load the right kirak-* skill?
 
     python evals/runner/triggers.py            all cases, once each
     python evals/runner/triggers.py --case 3   one case (0-based index)

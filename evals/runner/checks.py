@@ -1,5 +1,5 @@
 """
-Checks run on a scenario's project after the agent finishes (plan AK2.2).
+Checks run on a scenario's project after the agent finishes.
 
 Common checks run for every scenario; `[[assert]]` entries in scenario.toml add
 scenario-specific ones. Each check returns (passed, detail). A run's score is

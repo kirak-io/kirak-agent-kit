@@ -1,8 +1,6 @@
 # Tool Matrix
 
-What each coding tool supports, as checked hands-on (plan task AK0.12). This is
-the living version of Section 2.1 of `kirak-core/Internal.md/agent-kit-build-plan.md`.
-Update it when a tool changes; re-run that tool's evals after.
+What each coding tool supports, as checked hands-on. Update it when a tool changes; re-run that tool's evals after.
 
 Legend: **verified** = checked with the probe plugin; **docs** = vendor docs
 only, not yet checked; **?** = unknown.

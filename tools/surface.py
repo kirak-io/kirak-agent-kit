@@ -5,7 +5,7 @@ Dump the installed Kirak's CLI, Dev MCP, schema, and AGENTS.md surface to JSON.
     python tools/surface.py --out docs/core-surface.json
 
 Used by tools/lint.py (via subprocess with the kirak Python) to detect drift
-between kirak-agent-kit and kirak-core.
+between kirak-agent-kit and Kirak.
 """
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-# Skill trigger checks (plan AK3.3): a prompt the developer might type, and
+# Skill trigger checks: a prompt the developer might type, and
 # the skill that must load for it -- or "none" for a prompt no kirak-* skill
 # should load. Run: python evals/runner/triggers.py
 
