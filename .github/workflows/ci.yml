@@ -23,9 +23,9 @@ jobs:
           cache: pip
 
       # kirak supplies the facts the lint compares skills against (kirak catalog --json).
-      # Until the facts commands are released on PyPI, install kirak-core's main branch.
+      # Its main branch, so a change there that breaks a skill shows before the release.
       - name: Install dependencies
-        run: pip install pytest jsonschema asyncpg "kirak @ git+https://github.com/kirak-io/kirak-core.git@main"
+        run: pip install pytest jsonschema asyncpg "kirak @ git+https://github.com/kirak-io/kirak.git@main"
 
       - name: Lint skills
         run: python tools/lint.py

@@ -39,7 +39,7 @@ INFO_TIMEOUT_S = 20
 MAX_PROBLEMS = 20
 MAX_TEXT = 2000
 LOCAL_HOSTS = {"", "localhost", "127.0.0.1", "::1", "0.0.0.0", "host.docker.internal"}
-# H5 is opt-in (plan AK0.3): Claude Code passes plugin options as CLAUDE_PLUGIN_OPTION_<KEY>.
+# H5 is opt-in: Claude Code passes plugin options as CLAUDE_PLUGIN_OPTION_<KEY>.
 AUTO_ALLOW_ENV = ("CLAUDE_PLUGIN_OPTION_AUTO_ALLOW_READONLY", "KIRAK_HOOK_AUTO_ALLOW_READONLY")
 TRUE_VALUES = {"1", "true", "yes", "on"}
 

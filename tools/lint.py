@@ -1,5 +1,5 @@
 """
-Check the kit's source against the content rules (plan Section 3.4).
+Check the kit's source against the content rules.
 
     python tools/lint.py                 report problems as text
     python tools/lint.py --json          one JSON document: {"ok", "problems"}
@@ -56,7 +56,7 @@ VERIFY_HEADING_RE = re.compile(r"^##\s+Verify\s*$")
 TEXT_SUFFIXES = {".md", ".toml", ".json", ".py", ".sh", ".txt", ".mdc", ".yaml", ".yml"}
 
 # Principle 5 / G9: never point agents at Kirak's own code.
-KIRAK_EDIT_RE = re.compile(r"site-packages[/\\]kirak|\b(edit|patch|fork|monkeypatch)(ing)?\s+(kirak-core|the kirak package)", re.I)
+KIRAK_EDIT_RE = re.compile(r"site-packages[/\\]kirak|\b(edit|patch|fork|monkeypatch)(ing)?\s+(kirak core|the kirak package)", re.I)
 # G2: raw SQL is never taught. Only the guardrail snippet may name it (to forbid it).
 RAW_SQL_RE = re.compile(r"\bexecute_query\b|\bexecute_many\b")
 RAW_SQL_ALLOWED = {f"{SHARED_DIR}/kirak-first.md", f"{SHARED_DIR}/review-checklist.md"}
@@ -390,7 +390,7 @@ def check_surface(root: Path, surface: Surface) -> list[Problem]:
                                             f"unknown Dev MCP tool '{tool_name}'"))
             if agents_uses_src and re.search(r"`hooks/`", line):
                 problems.append(Problem("agents_md_conflict", ERROR, name, number,
-                                        "references `hooks/`, but kirak-core AGENTS.md uses `src/`"))
+                                        "references `hooks/`, but Kirak's AGENTS.md uses `src/`"))
         for block_match in JSON_FENCE_RE.finditer(text):
             raw = block_match.group(1).strip()
             try:

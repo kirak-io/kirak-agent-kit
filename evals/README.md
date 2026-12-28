@@ -1,7 +1,6 @@
 # Evals
 
-Scenario tasks run with and without the Kirak plugin, then checked in code
-(plan Phase 2). Our own runner is used instead of `claude plugin eval`, which
+Scenario tasks run with and without the Kirak plugin, then checked in code. Our own runner is used instead of `claude plugin eval`, which
 has no custom-code graders and refuses shell access on native Windows.
 
 ## One-time setup
@@ -10,8 +9,8 @@ has no custom-code graders and refuses shell access on native Windows.
 # eval database (PostgreSQL on port 55432)
 docker run -d --name kirak-eval-pg -e POSTGRES_PASSWORD=kirakeval -p 55432:5432 postgres:16
 
-# wheel cache for fast, offline fixture venvs (kirak comes from ../kirak-core)
-.venv/Scripts/python.exe -m pip wheel -w evals/.cache/wheels "../kirak-core[postgres,notifications-ses]" python-dotenv pytest httpx
+# wheel cache for fast, offline fixture venvs (kirak comes from ../kirak)
+.venv/Scripts/python.exe -m pip wheel -w evals/.cache/wheels "../kirak[postgres,notifications-ses]" python-dotenv pytest httpx
 ```
 
 ## Run

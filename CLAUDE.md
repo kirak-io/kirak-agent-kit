@@ -1,7 +1,6 @@
 # Kirak Agent Kit
 
-Plugins for AI coding tools, built from `src/` by `tools/build.py`. Plan:
-`kirak-core/Internal.md/agent-kit-build-plan.md`.
+Plugins for AI coding tools, built from `src/` by `tools/build.py`.
 
 ## Rules
 
@@ -18,7 +17,7 @@ Plugins for AI coding tools, built from `src/` by `tools/build.py`. Plan:
 - **Every skill** has frontmatter (`name` = folder, `kirak-` prefix,
   `description`), includes `run-kirak` and `kirak-first`, and ends with a
   `## Verify` section.
-- **ASCII only** in everything under `src/` (same rule as kirak-core).
+- **ASCII only** in everything under `src/` (same rule as the Kirak runtime).
 - **Tool-specific content** goes in `src/vendor/<tool>/`; what each tool
   supports is recorded in `docs/tool-matrix.md`, checked hands-on.
 - Build tools and hooks use the Python standard library only (tools: 3.11+,

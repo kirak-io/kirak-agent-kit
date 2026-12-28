@@ -61,7 +61,7 @@ Build tools need Python 3.11+; the lint's fact checks need `kirak` installed.
 
 ```bash
 python -m venv .venv
-.venv/bin/pip install pytest jsonschema asyncpg -e ../kirak-core   # or: pip install kirak
+.venv/bin/pip install pytest jsonschema asyncpg -e ../kirak   # or: pip install kirak
 .venv/bin/python tools/lint.py
 .venv/bin/python tools/build.py
 .venv/bin/python -m pytest
