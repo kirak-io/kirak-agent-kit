@@ -13,7 +13,8 @@ Plugins that teach AI coding tools -- Claude Code, Codex, Grok Build (formerly
 Cursor), GitHub Copilot and Google Antigravity -- to build
 [Kirak](https://kirak.io) backends the Kirak way.
 
-> Status: in development. Not published yet.
+> Status: early release. Claude Code and Antigravity are checked hands-on; the
+> other tools are a preview, built from vendor docs (`docs/tool-matrix.md`).
 
 ## What it does
 
@@ -30,7 +31,11 @@ plugin adds what facts cannot:
   code, settings in `kirak.json` and only secrets in `.env`, every model
   secured with an `access` block.
 - **Hooks** (where the tool supports them) -- validate after every edit of a
-  Kirak file, remind about migrations, guard destructive commands.
+  Kirak file, remind about migrations, guard destructive commands and deploys.
+- **Commands** (Claude Code and Grok Build) -- `/kirak-new-model`,
+  `/kirak-status`, `/kirak-review`, `/kirak-deploy`.
+- **Dev MCP server** -- starts the project's own `kirak dev mcp`, read-only, when
+  the project has `kirak[dev-mcp]` installed.
 
 The plugin never holds a copy of a Kirak fact. It tells the agent to ask the
 project's own `kirak`, so the answers always match the installed version.
@@ -43,7 +48,7 @@ project's own `kirak`, so the answers always match the installed version.
 | Codex | `codex plugin marketplace add kirak-io/kirak-agent-kit`, install `kirak`, trust its hooks in `/hooks` | built from vendor docs |
 | Grok Build (formerly Cursor) | add this repository as a plugin source in `/plugin` or `/extensions` (`.cursor-plugin/` and Claude Code format both supported; Marketplace listing pending) | built from vendor docs |
 | GitHub Copilot | VS Code "Chat: Install Plugin From Source" with this repository's URL, or the Copilot CLI marketplace | built from vendor docs |
-| Google Antigravity | copy `plugins/kirak-antigravity/` to `.agents/plugins/` or `~/.gemini/config/plugins/` | built from vendor docs |
+| Google Antigravity | copy `plugins/kirak-antigravity/` to `.agents/plugins/` or `~/.gemini/config/plugins/` | checked; on Windows the hooks and MCP server need `sh` on `PATH` |
 
 In Claude Code, `/config` has one option: run read-only `kirak` commands
 without a permission prompt (off by default).

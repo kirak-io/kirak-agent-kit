@@ -31,7 +31,7 @@ and `.claude-plugin/plugin.json`.
 | Hook trust / enable flow | Hooks run as soon as the plugin is enabled; no separate trust step | verified (for `--plugin-dir`) |
 | The kit's hooks, end to end (2026-09-28) | `sh "${CLAUDE_PLUGIN_ROOT}/hooks/kirak-hook.sh"` runs on Windows (Git Bash); session-start guardrails reached the model; an invalid `kirak.json` edit was blocked with `unknown_module`; the agent then declined to add a raw database driver import, citing the guardrail | verified |
 | Install from a git marketplace, update, uninstall | Not checked: it would install the plugin into the developer's own Claude Code | ? |
-| MCP: failed start, reconnect, project-dir variable | Not checked (Phase 11 registers the dev server per project instead) | ? |
+| MCP: failed start, reconnect, project-dir variable | Not checked | ? |
 
 ## Codex
 

@@ -1,5 +1,5 @@
 """
-Run eval scenarios with and without the Kirak plugin (plan Phase 2).
+Run eval scenarios with and without the Kirak plugin.
 
     python evals/runner/run.py --scenario 01-blog --arm without --arm with
     python evals/runner/run.py --tag baseline --arm without --runs 1

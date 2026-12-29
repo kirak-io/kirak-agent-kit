@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "kirak",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Build Kirak backends the Kirak way: skills and hooks for designing models and access rules, choosing modules and providers, and checking every edit against the project's own Kirak.",
   "author": {
     "name": "Sizmic Limited",
