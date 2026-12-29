@@ -1,3 +1,12 @@
+<p align="center">
+  <a href="https://kirak.io">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset=".github/assets/kirak-wordmark-white.svg">
+      <img alt="Kirak" src=".github/assets/kirak-wordmark-black.svg" width="280">
+    </picture>
+  </a>
+</p>
+
 # Kirak Agent Kit
 
 Plugins that teach AI coding tools -- Claude Code, Codex, Grok Build (formerly
