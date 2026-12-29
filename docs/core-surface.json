@@ -1,5 +1,5 @@
 {
-  "kirak_version": "1.0.13",
+  "kirak_version": "1.1.0",
   "cli": {
     "": {
       "flags": [
@@ -259,7 +259,8 @@
         "--help"
       ],
       "subcommands": [
-        "inspect"
+        "inspect",
+        "oauth-client"
       ]
     },
     "mcp inspect": {
@@ -268,6 +269,23 @@
         "--help",
         "--json",
         "-d"
+      ],
+      "subcommands": []
+    },
+    "mcp oauth-client": {
+      "flags": [
+        "--help"
+      ],
+      "subcommands": [
+        "add"
+      ]
+    },
+    "mcp oauth-client add": {
+      "flags": [
+        "--help",
+        "--json",
+        "--redirect-uri",
+        "--uri"
       ],
       "subcommands": []
     },
@@ -552,6 +570,7 @@
       "top_level": [
         "account",
         "api",
+        "api_spec",
         "auth",
         "connect",
         "connection",
@@ -581,6 +600,7 @@
         "answer",
         "api",
         "api_key",
+        "api_spec",
         "as",
         "auth",
         "authorize_omit",
@@ -591,6 +611,7 @@
         "bucket",
         "call_with",
         "check",
+        "checked",
         "claims",
         "client_auth",
         "client_credentials_params",
@@ -614,6 +635,8 @@
         "errors",
         "errors_path",
         "event",
+        "events",
+        "events_complete",
         "examples",
         "expires_at_path",
         "expires_in_path",
@@ -677,6 +700,7 @@
         "revoke",
         "revoke_url",
         "satisfied_by",
+        "schema",
         "scope",
         "scope_missing",
         "scope_param",
@@ -693,9 +717,11 @@
         "signed",
         "sites",
         "size_param",
+        "source",
         "status",
         "style",
         "success_path",
+        "summary",
         "timeout",
         "timestamp",
         "title",
@@ -712,6 +738,7 @@
         "type",
         "unit",
         "url",
+        "urls",
         "used",
         "username",
         "value",
@@ -770,6 +797,7 @@
         "$schema",
         "access_token_expire_hours",
         "access_token_expire_minutes",
+        "access_token_minutes",
         "account_close_window",
         "account_reopen",
         "ai",
@@ -855,6 +883,7 @@
         "log_output",
         "log_path",
         "log_queue_max_size",
+        "login_page_url",
         "login_url",
         "logo",
         "max_body_mb",
@@ -872,6 +901,7 @@
         "next_due_webhook_url",
         "nonce",
         "notifications",
+        "oauth",
         "openapi",
         "origins",
         "output",
@@ -898,6 +928,7 @@
         "redirect_urls",
         "redis",
         "refresh_cookie_name",
+        "refresh_token_days",
         "refresh_token_expire_days",
         "refresh_token_reuse_interval_seconds",
         "registration",
@@ -1072,5 +1103,5 @@
       ]
     }
   },
-  "agents_md": "# AGENTS.md\n\nThis is a Kirak project. The Kirak runtime serves a REST API from the JSON\nfiles below; there is no generated code. Kirak's CLI reports the facts about\nthis project and the installed Kirak version: ask it instead of guessing.\n\n## Running kirak\n\nUse the `kirak` of this project's virtual environment, so the facts match the\nKirak version the project runs on: `.venv/bin/kirak` (Windows:\n`.venv\\Scripts\\kirak.exe`). Without a `.venv`: `python -m venv .venv`, then\n`.venv/bin/pip install -e .`. Commands work from any directory in the project.\n\n## Files\n\n- `kirak.json` -- modules, database (no password), providers. Per-environment\n  values go in `kirak.local.json` (not committed).\n- `models/<name>.json` -- one model per file, named by the file. Kirak adds\n  `id`, `created_at`, `updated_at`, `deleted_at`; do not declare them.\n- `agents/<name>.json` -- AI agents (the `ai` module).\n- `mcp/<name>.json` -- MCP servers giving AI agents tools (the `mcp` module).\n- `src/` -- all Python (hooks, tools, routes, tasks, providers), imported as `src.x`; `main.py` runs `src.register`.\n- `migrations/` -- generated SQL. Never edit an applied migration. A git conflict in its `models_snapshot.json`: `kirak db makemigrations --merge`.\n- `.env` -- secrets only, never committed. Never write a secret in kirak.json.\n- `.kirak/` -- JSON Schemas of the installed Kirak (`kirak schema` rewrites them).\n\n## Facts (add --json for one JSON document)\n\n    kirak info                          project summary\n    kirak modules [NAME]                modules, or one module in full\n    kirak providers MODULE [TYPE]       providers: settings, secrets, extras\n    kirak env                           env variables needed, set or not (names only)\n    kirak schema --print model          schema of a model file (models, manifest, agent)\n    kirak db status                     migrations applied / pending\n    kirak db makemigrations --dry-run   SQL the next migration would contain\n\nJSON output: `{\"kirak_version\", \"command\", \"ok\", \"data\", \"problems\"}`; exit code\n0 ok, 1 problems (each has a stable `code`), 2 usage error.\n\nThe running app describes the API it serves: `GET /docs` (Markdown for agents,\ne.g. `curl http://localhost:8000/docs`) and `GET /openapi.json`.\n\n## Kirak first\n\n- Config, models with an explicit `access` block, modules and providers, then\n  hooks -- Python last. Check `kirak providers MODULE` before integration code.\n- Data only through the kirak facade and `kirak.graphql()`, no own database\n  connection or raw SQL. Jobs run as guest unless the task sets `run_as`; never\n  fix a permission error with `as_system()`. Never change the installed Kirak.\n\n## After every edit\n\n1. `kirak validate --strict --code --json` and fix every error. Check a draft\n   model before writing it: `kirak validate models --file <model>.json --json`.\n2. After a model change: `kirak db makemigrations --dry-run --json`; name each\n   `data.drops` entry to the user (`--allow-data-loss` only after a clear yes);\n   then `kirak db makemigrations <name>`, `kirak db migrate` (ask if not local).\n3. New secrets: add the names `kirak env` lists to `.env`; never print values.\n\n## Deploy (`kirak deploy --json --no-input`): only when asked, never retry a refusal as is\n\n- Do not block: `kirak login --no-wait --json`, show the user `verification_uri` and `user_code`, then `kirak login --wait --json` until `authenticated`. `kirak deploy --no-wait --json` returns `job_id`: run `kirak logs --deploy ID --json` until the state is final. A problem's `next` is the command to run.\n- `data.needs` (HOST_REQUIRED, INSTANCE_REQUIRED, DATA_LOSS_BLOCKED, STUDIO_AHEAD): show the user its `question` and `choices`, never choose yourself; run the chosen one's `run_first`, then rerun with its `flags`. DATA_LOSS_BLOCKED: name each drop; `--allow-data-loss` only after a clear yes.\n- Unclaimed (`restricted`, with `python_files`): give the user `claim_url`. Tell them `kirak deploy claim-code` prints their claim code. Do not redeploy: custom Python answers 403 INSTANCE_NOT_CLAIMED until the claim. Wait for the user.\n- `STUDIO_AHEAD` / `DEPLOY_AHEAD`: `git pull` (a Studio PR named is merged by the user first), redeploy; `--discard-studio-changes` only when the user says so. If Studio does not know the live version's commit, ask for it to be committed and deployed again first. `MISSING_KEYS` warning: relay the key names verbatim (Studio or `kirak env push`).\n\n## Project doc\n\n`KIRAK.md` is the persistent project document. Read it before starting any\nwork. Update it as you go -- Overview (what the app does and who uses it),\nRoles (keep in sync with model `access` blocks), Models (purpose of each),\nModules (enabled Kirak modules), Design Notes (every significant decision with\nwhy it was made and any trade-offs). Overwrite the full file on each update;\nnever append fragments.\n\n## Spec (.kirak/spec.json)\n\n`.kirak/spec.json` is the machine-readable project spec -- keep it in sync with\n`KIRAK.md` whenever roles, entities, or modules change:\n\n    app            {name, description, phase}\n    roles          [{id, name, description}]\n    entities       [{id, name, table, owner_role, visibility, key_fields}]\n    modules        [enabled module names]\n    confirmed_assumptions  [scope decisions that are in-scope]\n    not_building   [features explicitly excluded from scope]\n\nDo not write the \"progress\" key -- that is owned by Kirak Studio.\n\nPlugins for coding agents: https://github.com/kirak-io/kirak-agent-kit\n"
+  "agents_md": "# AGENTS.md\n\nThis is a Kirak project. The Kirak runtime serves a REST API from the JSON\nfiles below; there is no generated code. Kirak's CLI reports the facts about\nthis project and the installed Kirak version: ask it instead of guessing.\n\n## Running kirak\n\nUse the `kirak` of this project's virtual environment, so the facts match the\nKirak version the project runs on: `.venv/bin/kirak` (Windows:\n`.venv\\Scripts\\kirak.exe`). Without a `.venv`: `python -m venv .venv`, then\n`.venv/bin/pip install .`. Commands work from any directory in the project.\n\n## Files\n\n- `kirak.json` -- modules, database (no password), providers. Per-environment\n  values go in `kirak.local.json` (not committed).\n- `models/<name>.json` -- one model per file, named by the file. Kirak adds\n  `id`, `created_at`, `updated_at`, `deleted_at`; do not declare them.\n- `agents/<name>.json` -- AI agents (the `ai` module).\n- `mcp/<name>.json` -- MCP servers giving AI agents tools (the `mcp` module).\n- `src/` -- all Python (hooks, tools, routes, tasks, providers), imported as `src.x`; `main.py` runs `src.register`.\n- `migrations/` -- generated SQL. Never edit an applied migration. A git conflict in its `models_snapshot.json`: `kirak db makemigrations --merge`.\n- `.env` -- secrets only, never committed. Never write a secret in kirak.json.\n- `.kirak/` -- JSON Schemas of the installed Kirak (`kirak schema` rewrites them).\n\n## Facts (add --json for one JSON document)\n\n    kirak info                          project summary\n    kirak modules [NAME]                modules, or one module in full\n    kirak providers MODULE [TYPE]       providers: settings, secrets, extras\n    kirak env                           env variables needed, set or not (names only)\n    kirak schema --print model          schema of a model file (models, manifest, agent)\n    kirak db status                     migrations applied / pending\n    kirak db makemigrations --dry-run   SQL the next migration would contain\n\nJSON output: `{\"kirak_version\", \"command\", \"ok\", \"data\", \"problems\", \"update_available\"}`; exit code\n0 ok, 1 problems (each has a stable `code`), 2 usage error.\n\nThe running app describes the API it serves: `GET /docs` (Markdown for agents,\ne.g. `curl http://localhost:8000/docs`) and `GET /openapi.json`.\n\n## Kirak first\n\n- Config, models with an explicit `access` block, modules and providers, then\n  hooks -- Python last. Check `kirak providers MODULE` before integration code.\n- Data only through the kirak facade and `kirak.graphql()`, no own database\n  connection or raw SQL. Jobs run as guest unless the task sets `run_as`; never\n  fix a permission error with `as_system()`. Never change the installed Kirak.\n\n## After every edit\n\n1. `kirak validate --strict --code --json` and fix every error. Check a draft\n   model before writing it: `kirak validate models --file <model>.json --json`.\n2. After a model change: `kirak db makemigrations --dry-run --json`; name each\n   `data.drops` entry to the user (`--allow-data-loss` only after a clear yes);\n   then `kirak db makemigrations <name>`, `kirak db migrate` (ask if not local).\n3. New secrets: add the names `kirak env` lists to `.env`; never print values.\n\n## Deploy (`kirak deploy --json --no-input`): only when asked, never retry a refusal as is\n\n- Do not block: `kirak login --no-wait --json`, show the user `verification_uri` and `user_code`, then `kirak login --wait --json` until `authenticated`. `kirak deploy --no-wait --json` returns `job_id`: run `kirak logs --deploy ID --json` until the state is final. A problem's `next` is the command to run.\n- `data.needs` (INSTANCE_REQUIRED, DATA_LOSS_BLOCKED, STUDIO_AHEAD): show the user its `question` and `choices`, never choose yourself; run the chosen one's `run_first`, then rerun with its `flags`. DATA_LOSS_BLOCKED: name each drop; `--allow-data-loss` only after a clear yes. `DRAFT_WAITING`: uploaded, but it waits for the user in Kirak Studio. Give them `data.draft_url`; Studio deploys it once they finish. Do not retry or choose a type yourself.\n- Unclaimed (`restricted`, with `python_files`): give the user `claim_url`. Tell them `kirak deploy claim-code` prints their claim code. Do not redeploy: custom Python answers 403 INSTANCE_NOT_CLAIMED until the claim. Wait for the user.\n- `STUDIO_AHEAD` / `DEPLOY_AHEAD`: `git pull` (a Studio PR named is merged by the user first), redeploy; `--discard-studio-changes` only when the user says so. If Studio does not know the live version's commit, ask for it to be committed and deployed again first. `MISSING_KEYS` warning: relay the key names verbatim (Studio or `kirak env push`).\n\n## Project doc\n\n`KIRAK.md` is the persistent project document. Read it before starting any\nwork. Update it as you go -- Overview (what the app does and who uses it),\nRoles (keep in sync with model `access` blocks), Models (purpose of each),\nModules (enabled Kirak modules), Design Notes (every significant decision with\nwhy it was made and any trade-offs). Overwrite the full file on each update;\nnever append fragments.\n\n## Spec (.kirak/spec.json)\n\n`.kirak/spec.json` is the machine-readable project spec -- keep it in sync with\n`KIRAK.md` whenever roles, entities, or modules change:\n\n    app            {name, description, phase}\n    roles          [{id, name, description}]\n    entities       [{id, name, table, owner_role, visibility, key_fields}]\n    modules        [enabled module names]\n    confirmed_assumptions  [scope decisions that are in-scope]\n    not_building   [features explicitly excluded from scope]\n\nDo not write the \"progress\" key -- that is owned by Kirak Studio.\n\nPlugins for coding agents: https://github.com/kirak-io/kirak-agent-kit\n"
 }

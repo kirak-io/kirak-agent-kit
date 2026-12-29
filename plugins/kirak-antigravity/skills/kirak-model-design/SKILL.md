@@ -11,7 +11,7 @@ migrations from it. There is no generated code to edit.
 
 ## Running Kirak
 
-Needs Kirak 1.0.0 or later: check `kirak --version`. On an older Kirak,
+Needs Kirak 1.1.0 or later: check `kirak --version`. On an older Kirak,
 tell the developer which step needs a newer version and continue without it.
 
 Always run the project's own `kirak`, so every answer matches the Kirak
