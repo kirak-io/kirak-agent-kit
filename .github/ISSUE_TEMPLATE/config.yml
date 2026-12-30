@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security problem
+    url: https://github.com/kirak-io/kirak-agent-kit/blob/main/SECURITY.md
+    about: Report it privately. Do not open a public issue.
+  - name: Bug in Kirak itself
+    url: https://github.com/kirak-io/kirak/issues
+    about: For example a kirak command that gives a wrong answer.
+  - name: Question
+    url: https://github.com/kirak-io/kirak/discussions
+    about: Ask in the Kirak discussions.

@@ -1,0 +1,68 @@
+name: Bug report
+description: A skill, hook, command or install does not work as it should
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **Security problem?** Do NOT file a public issue.
+        > Email **security@kirak.io** -- see [SECURITY.md](https://github.com/kirak-io/kirak-agent-kit/blob/main/SECURITY.md).
+
+  - type: dropdown
+    id: tool
+    attributes:
+      label: Coding tool
+      options:
+        - Claude Code
+        - Codex
+        - Grok Build (formerly Cursor)
+        - GitHub Copilot
+        - Google Antigravity
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: part
+    attributes:
+      label: What is wrong
+      options:
+        - Installing or updating the plugin
+        - A skill gave wrong or missing advice
+        - A hook blocked something it should not, or missed something
+        - A command (/kirak-...)
+        - The dev MCP server
+        - Something else
+    validations:
+      required: true
+
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: The coding tool, the plugin, and Kirak (`kirak --version`).
+      placeholder: "e.g. Claude Code 2.1, plugin 0.2.0, kirak 1.1.1"
+    validations:
+      required: true
+
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: "e.g. Windows 11, macOS 26, Ubuntu 24.04"
+    validations:
+      required: true
+
+  - type: textarea
+    id: details
+    attributes:
+      label: What happened
+      description: What you asked the agent, what it did, and what you expected. Remove any secrets.
+    validations:
+      required: true
+
+  - type: textarea
+    id: output
+    attributes:
+      label: Output or error
+      render: text
