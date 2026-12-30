@@ -84,6 +84,11 @@ python -m venv .venv
 Edit `src/` only. `plugins/` and the marketplace files are generated; CI fails
 if they are not current (`python tools/build.py --check`).
 
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately, as described in
+[SECURITY.md](SECURITY.md).
+
 ## License
 
 Apache 2.0. See [LICENSE.md](LICENSE.md).
