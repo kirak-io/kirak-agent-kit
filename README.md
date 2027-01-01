@@ -52,6 +52,12 @@ project's own `kirak`, so the answers always match the installed version.
 | GitHub Copilot CLI | `copilot plugin marketplace add kirak-io/kirak-agent-kit`, then `copilot plugin install kirak@kirak` | checked |
 | Google Antigravity | copy `plugins/kirak-antigravity/` to `.agents/plugins/kirak/` in your project, or to `~/.gemini/config/plugins/kirak/` for all projects (the dev MCP server needs the copy in the project) | checked |
 
+Claude Code and GitHub Copilot download the kit with `git`, so install
+[Git](https://git-scm.com) first and make sure `git` is on your PATH.
+
+The dev MCP server is optional. It needs the extra `kirak[dev-mcp]` in your
+project's environment.
+
 In Claude Code, `/config` has one option: run read-only `kirak` commands
 without a permission prompt (off by default).
 

@@ -23,10 +23,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - README: the install steps for GitHub Copilot in VS Code.
 - GitHub Copilot and Grok Build: the check after an edit no longer runs when a file is
   only read. In Copilot it kept the agent from reading a `kirak.json` with an error.
+- Google Antigravity: the `kirak-reviewer` agent loads. Its tool list was in the
+  wrong format, so Antigravity skipped it.
+- `/kirak-new-model`: the Kirak-first rules no longer split the list of steps.
 
 ### Added
 - Google Antigravity: the project notes at the start of a session, and the checks
   after an edit (validation, migration reminder, Kirak-first check of Python).
+- The notes at the start of a session say when `kirak[dev-mcp]` is missing, so the
+  agent knows why the `kirak-dev` MCP server did not start.
+- An icon for Claude Code and a logo for Google Antigravity.
+- README: installing in Claude Code and GitHub Copilot needs `git`.
 - The PowerShell hook launcher passes the event through unchanged; on a UTF-8
   console it used to turn every hook off. The hook script reads UTF-8 on every
   system.
