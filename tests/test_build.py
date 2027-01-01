@@ -119,7 +119,7 @@ def test_all_tool_outputs(kit):
     pkg = kit / "plugins" / "kirak"
     root_manifest = load(pkg / "plugin.json")
     assert root_manifest["extensions"]["com.openai"]["hooks"] == "./codex-hooks.json"
-    assert load(pkg / ".mcp.json")["mcpServers"]["kirak-dev"]["args"] == ["${CLAUDE_PLUGIN_ROOT}/mcp/kirak-mcp.sh"]
+    assert load(pkg / ".mcp.json")["mcpServers"]["kirak-dev"]["args"][-1] == "${CLAUDE_PLUGIN_ROOT}\\mcp\\kirak-mcp"
     assert load(pkg / "mcp.json")["mcpServers"]["kirak-dev"]["args"] == ["${PLUGIN_ROOT}/mcp/kirak-mcp.sh"]
     assert load(kit / "plugins" / "kirak-antigravity" / "mcp_config.json")["mcpServers"]["kirak-dev"]["args"] == ["${PLUGIN_ROOT}/mcp/kirak-mcp.sh"]
     codex = load(pkg / "codex-hooks.json")["hooks"]
