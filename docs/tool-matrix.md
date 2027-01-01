@@ -30,6 +30,7 @@ and `.claude-plugin/plugin.json`.
 | `PreToolUse` ask | In headless mode, `ask` becomes a denial (listed in `permission_denials`) | verified |
 | Hook trust / enable flow | Hooks run as soon as the plugin is enabled; no separate trust step | verified (for `--plugin-dir`) |
 | The kit's hooks, end to end (2026-09-28) | `sh "${CLAUDE_PLUGIN_ROOT}/hooks/kirak-hook.sh"` runs on Windows (Git Bash); session-start guardrails reached the model; an invalid `kirak.json` edit was blocked with `unknown_module`; the agent then declined to add a raw database driver import, citing the guardrail | verified |
+| The kit's hooks and MCP server on Windows without Git Bash (2027-01-01, 2.1.358) | Claude Code runs the hook line in PowerShell and the MCP server through `cmd` (`COMSPEC`). Session-start text, the edit checks, the question before `kirak deploy` with the PowerShell tool, and `kirak_project_info` work | verified |
 | Install from a git marketplace, update, uninstall | Not checked: it would install the plugin into the developer's own Claude Code | ? |
 | MCP: failed start, reconnect, project-dir variable | Not checked | ? |
 
@@ -60,7 +61,13 @@ the root AP 1.0 manifest are all present, the edit tool names and payloads in
 
 ## GitHub Copilot (VS Code, CLI, app)
 
-Not checked (VS Code installed; Copilot not set up). Built from vendor docs:
+Checked 2027-01-01, Copilot CLI 1.0.129, Windows 11 without Git Bash: hook
+handlers take `bash` and `powershell` commands; a `PreToolUse` hook that fails
+blocks the tool call, so the kit's never report a failure; `ask` stops
+`kirak deploy`; tools work outside a Kirak project. Session-start text can come
+too late for the first answer. VS Code is not checked with these hooks.
+
+The rest is built from vendor docs:
 `com.github.copilot/hooks/hooks.json` (Claude Code's shape, `${PLUGIN_ROOT}`,
 no tool-name matchers), `com.github.copilot/rules/kirak.instructions.md`
 (`applyTo` Kirak files), marketplace `.github/plugin/marketplace.json`.

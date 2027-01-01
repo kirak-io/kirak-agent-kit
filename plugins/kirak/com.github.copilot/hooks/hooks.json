@@ -5,7 +5,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"${PLUGIN_ROOT}/hooks/kirak-hook.sh\" copilot post-edit"
+            "bash": "sh \"${PLUGIN_ROOT}/hooks/kirak-hook.sh\" copilot post-edit || true",
+            "powershell": "$env:PSExecutionPolicyPreference='Bypass'; & \"${PLUGIN_ROOT}/hooks/kirak-hook.ps1\" copilot post-edit; exit 0"
           }
         ]
       }
@@ -15,7 +16,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"${PLUGIN_ROOT}/hooks/kirak-hook.sh\" copilot session-start"
+            "bash": "sh \"${PLUGIN_ROOT}/hooks/kirak-hook.sh\" copilot session-start || true",
+            "powershell": "$env:PSExecutionPolicyPreference='Bypass'; & \"${PLUGIN_ROOT}/hooks/kirak-hook.ps1\" copilot session-start; exit 0"
           }
         ]
       }
@@ -25,7 +27,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"${PLUGIN_ROOT}/hooks/kirak-hook.sh\" copilot pre-bash"
+            "bash": "sh \"${PLUGIN_ROOT}/hooks/kirak-hook.sh\" copilot pre-bash || true",
+            "powershell": "$env:PSExecutionPolicyPreference='Bypass'; & \"${PLUGIN_ROOT}/hooks/kirak-hook.ps1\" copilot pre-bash; exit 0"
           }
         ]
       }

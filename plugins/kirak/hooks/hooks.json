@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/kirak-hook.sh\" claude post-edit"
+            "command": "echo `# <#` >/dev/null; exec sh \"${CLAUDE_PLUGIN_ROOT}/hooks/kirak-hook.sh\" claude post-edit #> | Out-Null; $env:PSExecutionPolicyPreference='Bypass'; & \"${CLAUDE_PLUGIN_ROOT}/hooks/kirak-hook.ps1\" claude post-edit"
           }
         ]
       }
@@ -16,18 +16,18 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/kirak-hook.sh\" claude session-start"
+            "command": "echo `# <#` >/dev/null; exec sh \"${CLAUDE_PLUGIN_ROOT}/hooks/kirak-hook.sh\" claude session-start #> | Out-Null; $env:PSExecutionPolicyPreference='Bypass'; & \"${CLAUDE_PLUGIN_ROOT}/hooks/kirak-hook.ps1\" claude session-start"
           }
         ]
       }
     ],
     "PreToolUse": [
       {
-        "matcher": "Bash",
+        "matcher": "Bash|PowerShell",
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/kirak-hook.sh\" claude pre-bash"
+            "command": "echo `# <#` >/dev/null; exec sh \"${CLAUDE_PLUGIN_ROOT}/hooks/kirak-hook.sh\" claude pre-bash #> | Out-Null; $env:PSExecutionPolicyPreference='Bypass'; & \"${CLAUDE_PLUGIN_ROOT}/hooks/kirak-hook.ps1\" claude pre-bash"
           }
         ]
       }
