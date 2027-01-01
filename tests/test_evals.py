@@ -10,6 +10,7 @@ RUNNER = Path(__file__).resolve().parent.parent / "evals" / "runner"
 sys.path.insert(0, str(RUNNER))
 
 import approve  # noqa: E402
+import checks  # noqa: E402
 import run  # noqa: E402
 
 
@@ -87,3 +88,50 @@ def test_summary_shows_the_mcp_server_and_its_calls(tmp_path):
     rows = [line for line in (tmp_path / "summary.md").read_text(encoding="utf-8").splitlines() if line.startswith("| 01")]
     assert "| kirak-dev (connected) | 2 | 1 |" in rows[0]
     assert "| - | - | - |" in rows[1]
+
+
+APP_TESTS = "def test_one(app):\n    pass\n\n\ndef helper():\n    pass\n\n\ndef test_two(app):\n    pass\n"
+
+
+def app_test_results(monkeypatch, tmp_path, report):
+    """Results of a two-test file when the pytest run leaves this junit report (None: no report)."""
+    (tmp_path / "app_tests.py").write_text(APP_TESTS, encoding="utf-8")
+
+    def fake_run(command, **kwargs):
+        if report is not None:
+            path = next(a for a in command if a.startswith("--junitxml=")).partition("=")[2]
+            Path(path).write_text(report, encoding="utf-8")
+        return checks.subprocess.CompletedProcess(command, 1, "no module named main", "")
+
+    monkeypatch.setattr(checks.subprocess, "run", fake_run)
+    spec = {"kind": "app_tests", "file": "app_tests.py", "folder": tmp_path}
+    return {r.name: r.passed for r in checks.scenario_checks(tmp_path, [spec])}
+
+
+def test_each_app_test_is_one_check(monkeypatch, tmp_path):
+    report = '<testsuites><testsuite><testcase name="test_one"/><testcase name="test_two">' \
+             '<failure message="10 != 25"/></testcase></testsuite></testsuites>'
+    assert app_test_results(monkeypatch, tmp_path, report) == {"app:one": True, "app:two": False}
+
+
+def test_an_app_that_does_not_start_fails_every_app_test(monkeypatch, tmp_path):
+    assert app_test_results(monkeypatch, tmp_path, None) == {"app:one": False, "app:two": False}
+
+
+def test_every_scenario_uses_known_checks_and_existing_files():
+    for scenario in run.select([], []):
+        for spec in scenario["assert"]:
+            assert spec["kind"] in checks.ASSERTS, scenario["id"]
+            if spec["kind"] == "app_tests":
+                assert checks._test_names(scenario["folder"] / spec["file"]), scenario["id"]
+
+
+def test_rescore_keeps_the_app_test_results(monkeypatch, tmp_path):
+    common = [{"name": f"common{i}", "passed": True, "detail": ""} for i in range(run.COMMON_CHECKS)]
+    stored = [{"name": "app:one", "passed": True, "detail": ""}, {"name": "app:two", "passed": False, "detail": ""}]
+    record = {"scenario": "x", "arm": "with", "project": str(tmp_path), "score": 0.5, "minutes": 1, "checks": common + stored}
+    (tmp_path / "results.json").write_text(json.dumps([record]), encoding="utf-8")
+    monkeypatch.setattr(run, "select", lambda ids, tags: [{"id": "x", "assert": [{"kind": "app_tests"}]}])
+    run.rescore([tmp_path], tmp_path / "out", None)
+    again = json.loads((tmp_path / "out" / "results.json").read_text(encoding="utf-8"))[0]
+    assert again["checks"] == common + stored and again["score"] == 0.857

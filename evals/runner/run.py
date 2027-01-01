@@ -75,6 +75,8 @@ def load_scenario(folder: Path) -> dict:
     with open(folder / "scenario.toml", "rb") as f:
         data = tomllib.load(f)
     data["folder"] = folder
+    for spec in data.get("assert", []):
+        spec["folder"] = folder
     return data
 
 
@@ -172,8 +174,8 @@ def run_once(scenario: dict, arm: str, index: int, out: Path, model: str | None,
     record: dict = {"scenario": scenario["id"], "arm": arm, "run": index, "project": str(project)}
     started = time.time()
     try:
-        patch = json.loads(scenario["manifest_patch"]) if scenario.get("manifest_patch") else None
-        fixture.make_project(project, db_name, scenario["folder"] / "files", scenario.get("init_db", True), patch)
+        patch, setup = (json.loads(scenario.get(key, "null")) for key in ("manifest_patch", "manifest_setup"))
+        fixture.make_project(project, db_name, scenario["folder"] / "files", scenario.get("init_db", True), patch, setup)
         if arm == "docs-index":
             agents_md = project / "AGENTS.md"
             agents_md.write_text(agents_md.read_text(encoding="utf-8") + "\n" + DOCS_INDEX_SECTION.strip() + "\n", encoding="utf-8")
@@ -239,7 +241,8 @@ COMMON_CHECKS = 5  # checks.common_checks() results come first in each record
 def rescore(result_dirs: list[Path], out: Path, model: str | None) -> int:
     """Re-apply the current scenario asserts to finished runs (their project folders are kept).
 
-    Common checks need the run's database, which is gone, so their stored results are reused.
+    Common checks and app tests need the run's database, which is gone, so their stored
+    results are reused.
     """
     scenarios = {s["id"]: s for s in select([], [])}
     records = []
@@ -257,8 +260,10 @@ def rescore(result_dirs: list[Path], out: Path, model: str | None) -> int:
             static = {"no_secret_in_kirak_json": checks.check_no_secret_in_manifest,
                       "kirak_first_scan": checks.check_scan}
             common = [asdict(static[c["name"]](project)) if c["name"] in static else c for c in common]
-            fresh = [asdict(r) for r in checks.scenario_checks(project, scenario.get("assert", []))]
-            record["checks"] = common + fresh
+            stored = [c for c in record["checks"] if c["name"].startswith(checks.APP_TEST_PREFIX)]
+            asserts = [spec for spec in scenario.get("assert", []) if spec["kind"] != "app_tests"]
+            fresh = [asdict(r) for r in checks.scenario_checks(project, asserts)]
+            record["checks"] = common + fresh + stored
             record["score"] = round(sum(c["passed"] for c in record["checks"]) / len(record["checks"]), 3)
             records.append(record)
     out.mkdir(parents=True, exist_ok=True)

@@ -87,13 +87,20 @@ def deep_merge(base: dict, patch: dict) -> dict:
     return base
 
 
+def patch_manifest(project: Path, patch: dict) -> None:
+    path = project / "kirak.json"
+    manifest = deep_merge(json.loads(path.read_text(encoding="utf-8")), patch)
+    path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+
+
 def make_project(project: Path, db_name: str, overlay: Path | None, init_db: bool,
-                 manifest_patch: dict | None = None) -> None:
+                 manifest_patch: dict | None = None, manifest_setup: dict | None = None) -> None:
     """kirak new --here (postgres) + venv from the wheel cache + eval database.
 
-    Order: project, database settings, .env, overlay files, initial migration,
-    then manifest_patch (so a scenario can break kirak.json after the database
-    exists).
+    Order: project, database settings, .env, manifest_setup, overlay files, initial
+    migration, seed.py, after/ files, then manifest_patch (so a scenario can have data
+    in the database, and change models or break kirak.json after it exists). seed.py
+    and after/ are next to the overlay folder.
     """
     if not WHEELS.is_dir():
         raise FixtureError(f"no wheel cache at {WHEELS}; see evals/README.md")
@@ -104,13 +111,19 @@ def make_project(project: Path, db_name: str, overlay: Path | None, init_db: boo
     run([py, "-m", "kirak", "new", "--here", "--database", "postgres", project.name], project)
     point_at_eval_database(project, db_name)
     write_env(project)
+    if manifest_setup:
+        patch_manifest(project, manifest_setup)
     if overlay is not None and overlay.is_dir():
         shutil.copytree(overlay, project, dirs_exist_ok=True)
     create_database(db_name)
     if init_db:
         run([py, "-m", "kirak", "db", "makemigrations"], project)
         run([py, "-m", "kirak", "db", "migrate"], project)
+    if overlay is not None:
+        seed, after = overlay.parent / "seed.py", overlay.parent / "after"
+        if seed.is_file():
+            run([py, str(seed)], project)
+        if after.is_dir():
+            shutil.copytree(after, project, dirs_exist_ok=True)
     if manifest_patch:
-        path = project / "kirak.json"
-        manifest = deep_merge(json.loads(path.read_text(encoding="utf-8")), manifest_patch)
-        path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        patch_manifest(project, manifest_patch)
