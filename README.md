@@ -59,7 +59,9 @@ The dev MCP server is optional. It needs the extra `kirak[dev-mcp]` in your
 project's environment.
 
 In Claude Code, `/config` has one option: run read-only `kirak` commands
-without a permission prompt (off by default).
+without a permission prompt (off by default). On Windows without Git Bash, use it
+instead of a permission rule for `kirak`: Claude Code does not match such a rule to
+`.venv\Scripts\kirak.exe`.
 
 ## Repository layout
 
