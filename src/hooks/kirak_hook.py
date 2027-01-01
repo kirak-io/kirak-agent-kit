@@ -19,6 +19,7 @@ Python 3.9+, standard library only.
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -191,6 +192,13 @@ def after_edit(root: Path, rel_paths: List[str]) -> Tuple[Optional[str], Optiona
 # ----- H3: session start ---------------------------------------------------------------
 
 
+def has_dev_mcp() -> bool:
+    """Whether version 2 of the mcp package is installed, without the slow import."""
+    spec = importlib.util.find_spec("mcp")
+    folders = (spec.submodule_search_locations if spec else None) or []
+    return any((Path(folder) / "server" / "mcpserver").is_dir() for folder in folders)
+
+
 def session_context(root: Path) -> str:
     info = kirak(root, ["info"], INFO_TIMEOUT_S) or {}
     data = info.get("data") or {}
@@ -200,6 +208,11 @@ def session_context(root: Path) -> str:
         parts.append(f"The schemas in .kirak/ are from another Kirak version ({', '.join(stale)}): run `kirak schema`.")
     if not info:
         parts.append("`kirak info --json` did not answer; check the project's environment.")
+    # The coding tool only reports a closed connection, not the reason.
+    if not has_dev_mcp():
+        parts.append("The optional kirak-dev MCP server cannot start: the project's environment lacks "
+                     '"kirak[dev-mcp]". Use the kirak CLI with --json instead; if the developer asks '
+                     "about the server, tell them to install that extra.")
     parts.append(GUARDRAILS)
     return cap("\n".join(parts))
 

@@ -1,5 +1,6 @@
 """The hook script against a real `kirak new` project (kirak comes from the dev venv)."""
 
+import importlib
 import io
 import json
 import subprocess
@@ -117,6 +118,27 @@ def test_session_start_gives_version_and_guardrails(monkeypatch, capsys, project
     context = reply["hookSpecificOutput"]["additionalContext"]
     assert "This is a Kirak project (Kirak " in context
     assert "raw SQL" in context and "access block" in context
+
+
+@pytest.mark.parametrize("installed", [True, False])
+def test_session_start_says_when_the_dev_mcp_package_is_missing(monkeypatch, project, installed):
+    monkeypatch.setattr(kirak_hook, "has_dev_mcp", lambda: installed)
+    assert ('"kirak[dev-mcp]"' in kirak_hook.session_context(project)) is not installed
+
+
+def test_dev_mcp_needs_version_2_of_the_package(monkeypatch, tmp_path):
+    for name in [n for n in sys.modules if n == "mcp" or n.startswith("mcp.")]:
+        monkeypatch.delitem(sys.modules, name)
+    monkeypatch.setattr(sys, "path", [str(tmp_path)])
+    importlib.invalidate_caches()
+    assert not kirak_hook.has_dev_mcp()
+    server = tmp_path / "mcp" / "server"
+    server.mkdir(parents=True)
+    (tmp_path / "mcp" / "__init__.py").write_text("raise RuntimeError('must not be imported')", encoding="utf-8")
+    importlib.invalidate_caches()
+    assert not kirak_hook.has_dev_mcp()  # version 1
+    (server / "mcpserver").mkdir()
+    assert kirak_hook.has_dev_mcp()
 
 
 # ----- H4 / H5 -----------------------------------------------------------------------------
