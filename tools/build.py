@@ -6,7 +6,7 @@ Render src/ into the installable plugin packages and marketplace files.
 
 Output (committed; marketplaces install from git):
 
-    plugins/kirak/                          universal package (plan 3.2)
+    plugins/kirak/                          universal package
       plugin.json                           Agent Plugins 1.0 core + extensions.com.openai (Codex)
       .claude-plugin/plugin.json            Claude Code manifest
       .cursor-plugin/plugin.json            Cursor manifest
@@ -59,6 +59,7 @@ MANIFEST = "plugin.json"
 MARKETPLACE = "marketplace.json"
 HOOK_SCRIPT = "kirak_hook.py"
 HOOK_FILES = (".py", ".sh", ".ps1")
+MCP_FILES = (".sh", ".ps1", ".cmd")
 COPIED_DIRS = ("commands", "agents")
 RULE_SOURCE = "rules/kirak.md"
 ANTIGRAVITY_SUFFIX = "-antigravity"
@@ -71,13 +72,13 @@ MARKETPLACE_FILES = {
     "copilot": Path(".github") / "plugin" / MARKETPLACE,
 }
 
-# Hook events per tool (plan 3.3): (tool event, matcher or None, kit event).
+# Hook events per tool: (tool event, matcher or None, kit event).
 # kirak_hook.py filters by edited path and command itself, so a tool without a
 # known tool-name matcher gets none.
 HOOK_EVENTS = {
     "claude": (("PostToolUse", "Edit|Write|MultiEdit", "post-edit"),
                ("SessionStart", None, "session-start"),
-               ("PreToolUse", "Bash", "pre-bash")),
+               ("PreToolUse", "Bash|PowerShell", "pre-bash")),
     "codex": (("PostToolUse", "apply_patch|Edit|Write", "post-edit"),
               ("SessionStart", None, "session-start"),
               ("PreToolUse", "Bash|shell|exec_command", "pre-bash")),
@@ -175,15 +176,48 @@ def hook_command(tool: str, event: str) -> str:
     return f'sh "{ROOT_VARS[tool]}/hooks/kirak-hook.sh" {tool} {event}'
 
 
+def windows_hook_command(tool: str, event: str) -> str:
+    return (f'powershell -NoProfile -ExecutionPolicy Bypass -File '
+            f'"{ROOT_VARS[tool]}/hooks/kirak-hook.ps1" {tool} {event}')
+
+
+def powershell_hook_command(tool: str, event: str) -> str:
+    """For a tool that already runs the hook in PowerShell, so no second, slow start is needed.
+
+    Windows runs no script files by default. The variable allows them in this process only;
+    it does not change the user's or the machine's execution policy.
+    """
+    return (f"$env:PSExecutionPolicyPreference='Bypass'; "
+            f'& "{ROOT_VARS[tool]}/hooks/kirak-hook.ps1" {tool} {event}')
+
+
+def any_shell_hook_command(tool: str, event: str) -> str:
+    """One line for sh and PowerShell: Claude Code has no per-system command and, on
+    Windows without Git Bash, runs hooks in PowerShell.
+
+    PowerShell reads `# as a plain # and <# ... #> as a comment, so it skips the sh part.
+    sh reads `# <#` as an empty command, and exec leaves before the PowerShell part.
+    """
+    return (f"echo `# <#` >/dev/null; exec {hook_command(tool, event)} "
+            f"#> | Out-Null; {powershell_hook_command(tool, event)}")
+
+
+def hook_handler(tool: str, event: str) -> dict:
+    if tool == "claude":
+        return {"type": "command", "command": any_shell_hook_command(tool, event)}
+    if tool == "copilot":
+        # Copilot refuses the tool call when a PreToolUse hook fails, so never report a failure.
+        return {"type": "command", "bash": f"{hook_command(tool, event)} || true",
+                "powershell": f"{powershell_hook_command(tool, event)}; exit 0"}
+    return {"type": "command", "command": hook_command(tool, event),
+            "commandWindows": windows_hook_command(tool, event)}
+
+
 def claude_style_hooks(tool: str) -> dict:
     """Claude Code's hooks.json shape; Codex and Copilot use the same one."""
     hooks: dict[str, list] = {}
     for event, matcher, name in HOOK_EVENTS[tool]:
-        handler = {"type": "command", "command": hook_command(tool, name)}
-        if tool == "codex":
-            handler["commandWindows"] = (f'powershell -NoProfile -ExecutionPolicy Bypass -File '
-                                         f'"{ROOT_VARS[tool]}/hooks/kirak-hook.ps1" {tool} {name}')
-        entry: dict = {"hooks": [handler]}
+        entry: dict = {"hooks": [hook_handler(tool, name)]}
         if matcher is not None:
             entry = {"matcher": matcher, **entry}
         hooks.setdefault(event, []).append(entry)
@@ -219,7 +253,7 @@ def copy_mcp_scripts(root: Path, out: Path) -> bool:
     if not (source / "kirak-mcp.sh").is_file():
         return False
     for path in sorted(source.iterdir()):
-        if path.is_file() and path.suffix in (".sh", ".ps1"):
+        if path.is_file() and path.suffix in MCP_FILES:
             (out / "mcp").mkdir(parents=True, exist_ok=True)
             shutil.copyfile(path, out / "mcp" / path.name)
     return True
@@ -236,10 +270,20 @@ def mcp_config(root_var: str) -> dict:
     }
 
 
+def claude_mcp_config() -> dict:
+    """COMSPEC is set only on Windows, so cmd starts kirak-mcp.cmd there and sh kirak-mcp.sh elsewhere.
+
+    cmd ignores everything before /c. sh gets the same path as $1 and turns it into its own form.
+    """
+    script = "exec sh \"$(printf %s \"$1\" | tr '\\\\' /).sh\""
+    path = ROOT_VARS["claude"] + "\\mcp\\kirak-mcp"
+    return {"mcpServers": {"kirak-dev": {"command": "${COMSPEC:-sh}", "args": ["-c", script, "/c", path]}}}
+
+
 def build_mcp(root: Path, out: Path) -> bool:
     if not copy_mcp_scripts(root, out):
         return False
-    write_json(out / ".mcp.json", mcp_config(ROOT_VARS["claude"]))
+    write_json(out / ".mcp.json", claude_mcp_config())
     write_json(out / "mcp.json", mcp_config(ROOT_VARS["codex"]))
     return True
 

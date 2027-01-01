@@ -3,7 +3,7 @@
 # Windows twin of kirak-hook.sh, for tools that run hook commands without a POSIX
 # shell. Exits at once, silently, outside a Kirak project or before the project
 # has an environment; otherwise runs kirak_hook.py with the project's own Python.
-# stdin (the tool's event JSON) passes through unchanged.
+# Python inherits stdin (the tool's event JSON): a PowerShell pipe would re-encode it.
 
 param([string]$Tool, [string]$Event)
 
@@ -21,11 +21,10 @@ while ($dir) {
 if (-not $root) { exit 0 }
 
 $script = Join-Path $PSScriptRoot "kirak_hook.py"
-$stdin = [Console]::In.ReadToEnd()
 foreach ($rel in @(".venv\Scripts\python.exe", ".venv\bin\python", "venv\Scripts\python.exe", "venv\bin\python")) {
     $py = Join-Path $root $rel
     if (Test-Path -LiteralPath $py) {
-        $stdin | & $py -B $script $Tool $Event $root
+        & $py -B $script $Tool $Event $root
         exit 0
     }
 }

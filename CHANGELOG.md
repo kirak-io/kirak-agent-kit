@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Windows without Git Bash: the Claude Code hooks and the `kirak-dev` MCP
+  server now start. They needed `sh`.
+- GitHub Copilot on Windows without Git Bash: the kit no longer blocks every
+  tool call. Its hooks use PowerShell there, and a hook that cannot start never
+  blocks a call.
+- Claude Code: the guard also covers commands run with the PowerShell tool.
+- The PowerShell hook launcher passes the event through unchanged; on a UTF-8
+  console it used to turn every hook off. The hook script reads UTF-8 on every
+  system.
+
+### Security
+- The opt-in approval of read-only `kirak` commands no longer approves a command
+  with parentheses or braces, because PowerShell can run code inside them. The
+  coding tool's normal permission check decides instead.
+
 ## [0.2.0] - 2026-12-29
 
 First public release. Needs Kirak 1.1.0 or later.

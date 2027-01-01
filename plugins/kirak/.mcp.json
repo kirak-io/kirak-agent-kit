@@ -1,9 +1,12 @@
 {
   "mcpServers": {
     "kirak-dev": {
-      "command": "sh",
+      "command": "${COMSPEC:-sh}",
       "args": [
-        "${CLAUDE_PLUGIN_ROOT}/mcp/kirak-mcp.sh"
+        "-c",
+        "exec sh \"$(printf %s \"$1\" | tr '\\\\' /).sh\"",
+        "/c",
+        "${CLAUDE_PLUGIN_ROOT}\\mcp\\kirak-mcp"
       ]
     }
   }
