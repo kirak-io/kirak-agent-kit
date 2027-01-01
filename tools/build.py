@@ -15,7 +15,7 @@ Output (committed; marketplaces install from git):
       rules/kirak.mdc                       Cursor rule
       hooks/                                hook scripts + hooks.json (Claude Code)
       codex-hooks.json  cursor-hooks.json   Codex and Cursor hooks
-      com.github.copilot/                   Copilot hooks and instructions
+      com.github.copilot/                   Copilot hooks, instructions and agents
     plugins/kirak-antigravity/              Antigravity package (own format)
     .claude-plugin/marketplace.json         Claude Code marketplace
     .agents/plugins/marketplace.json        Codex marketplace
@@ -178,6 +178,12 @@ def copy_dirs(root: Path, out: Path, values: dict[str, str]) -> None:
         source = root / SRC / name
         if source.is_dir():
             render_tree(source, out / name, snippets, values, name)
+
+
+def build_copilot_agents(out: Path) -> None:
+    """Copilot does not load agents/NAME.md, only NAME.agent.md in its own folder."""
+    for path in sorted((out / "agents").glob("*.md")):
+        write_text(out / COPILOT_DIR / "agents" / f"{path.stem}.agent.md", read_text(path))
 
 
 # ----- hooks -------------------------------------------------------------------------------
@@ -477,6 +483,7 @@ def build(root: Path, dest_root: Path) -> None:
     out.mkdir(parents=True)
     build_skills(root, out, values)
     copy_dirs(root, out, values)
+    build_copilot_agents(out)
     build_rules(root, out, values)
     build_hooks(root, out)
     has_mcp = build_mcp(root, out)

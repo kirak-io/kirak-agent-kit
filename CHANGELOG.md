@@ -29,6 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Kirak-first check after an edit reach the model. They were in a part of the reply
   that Copilot does not read.
 - The notes at the start of a session are ready over a second sooner.
+- GitHub Copilot: the `kirak-reviewer` agent loads. Copilot looks for it in another
+  place.
 - `kirak-reviewer` can run `kirak` in Claude Code on Windows without Git Bash.
 - `/kirak-new-model`: the Kirak-first rules no longer split the list of steps.
 

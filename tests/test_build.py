@@ -120,6 +120,14 @@ def test_antigravity_agent_gets_its_own_tool_names(kit):
         "tools: Read, Glob, Grep, Bash, PowerShell", "tools: [read_file, run_command]")
 
 
+def test_copilot_gets_the_agents_under_its_own_name(kit):
+    write(kit / "src" / "agents" / "reviewer.md", "---\nname: reviewer\ntools: Read\n---\n\nReview.\n")
+    build.build(kit, kit)
+    package = kit / "plugins" / "kirak"
+    copilot = package / "com.github.copilot" / "agents" / "reviewer.agent.md"
+    assert copilot.read_bytes() == (package / "agents" / "reviewer.md").read_bytes()
+
+
 def test_antigravity_agent_with_an_unknown_tool_fails(kit):
     write(kit / "src" / "agents" / "reviewer.md", "---\nname: reviewer\ntools: Read, Teleport\n---\n")
     with pytest.raises(build.BuildError, match="Teleport"):

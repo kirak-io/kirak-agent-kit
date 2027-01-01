@@ -81,6 +81,10 @@ work as in Claude Code. Not checked in VS Code yet.
 `PostToolUse` (Copilot CLI 1.0.129) also comes for reads: `tool_name` is `Edit` or
 `Read`, and an edit's `tool_input` is the patch text. The hook script skips reads.
 
+Agents (Copilot CLI 1.0.129): `agents/NAME.md` and `agents/NAME.agent.md` are not
+loaded, `com.github.copilot/agents/NAME.agent.md` is, as `kirak:NAME`. Claude Code's
+tool names work there.
+
 VS Code's "Install Plugin From Source" does not work with this repository: it
 looks for a `plugin.json` in the root. Adding the repository as a marketplace works.
 
