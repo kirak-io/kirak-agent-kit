@@ -73,6 +73,9 @@ a plain name or a `./` path in the plugin; on Windows `./mcp/kirak-mcp` starts
 `kirak-mcp.cmd`. The server runs in the plugin folder and finds the project in
 `COPILOT_SESSION_CWD`. `kirak_project_info` answers, also in VS Code 1.151.1.
 
+`PostToolUse` (Copilot CLI 1.0.129) also comes for reads: `tool_name` is `Edit` or
+`Read`, and an edit's `tool_input` is the patch text. The hook script skips reads.
+
 VS Code's "Install Plugin From Source" does not work with this repository: it
 looks for a `plugin.json` in the root. Adding the repository as a marketplace works.
 
@@ -96,4 +99,5 @@ Checked 2026-12-20, Antigravity CLI (`agy`), Windows 11, workspace plugin at
 | Skill triggering | `kirak-model-design`, `kirak-access-control` (+ `references/access-patterns.md`), and `kirak-migrations` all loaded automatically and followed 1.0.13+ conventions (indexes, owner-only `create`, draft validate, `makemigrations` + `migrate`, `KIRAK.md` + `.kirak/spec.json`) | verified |
 | Hook command (2027-01-01, 1.6.7) | Runs in the plugin folder, with `cmd` on Windows and, per the docs, `sh` on macOS and Linux. `${PLUGIN_ROOT}` is not expanded in it. The project is the event's `cwd` | verified on Windows |
 | `PreToolUse` `run_command` guard (2027-01-01, 1.6.7) | The command is in `toolCall.args.CommandLine`. `ask` does not stop it, `force_ask` does. Print mode, Windows without Git Bash: `kirak deploy --help` is stopped, `kirak --version` runs. In an interactive session it asks first | verified on Windows |
+| `SessionStart` and `PostToolUse` (2027-01-01, 1.6.7) | `SessionStart` takes no matcher group and answers with `injectSteps`; `PostToolUse` answers with `overwriteResult`, which replaces the tool's result. Edits arrive as `write_file` and `edit_file`, with `toolCall.args.Path`. The project notes and the check after an edit reach the model | verified on Windows |
 | `mcp_config.json` (2027-01-01, 1.6.7) | `./mcp/kirak-mcp` starts `kirak-mcp.cmd` on Windows, in the plugin folder. No variable names the project, so `kirak-dev` works only with the plugin inside the project | server start verified on Windows |

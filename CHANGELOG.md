@@ -21,6 +21,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Google Antigravity on Windows without Git Bash: the guard and the `kirak-dev`
   MCP server start.
 - README: the install steps for GitHub Copilot in VS Code.
+- GitHub Copilot and Grok Build: the check after an edit no longer runs when a file is
+  only read. In Copilot it kept the agent from reading a `kirak.json` with an error.
+
+### Added
+- Google Antigravity: the project notes at the start of a session, and the checks
+  after an edit (validation, migration reminder, Kirak-first check of Python).
 - The PowerShell hook launcher passes the event through unchanged; on a UTF-8
   console it used to turn every hook off. The hook script reads UTF-8 on every
   system.
