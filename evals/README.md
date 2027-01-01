@@ -30,6 +30,11 @@ venv and database, then runs `claude -p` with or without
 (`--setting-sources project,local`, `--strict-mcp-config`). Results:
 `evals/results/<timestamp>/summary.md` and `results.json`.
 
+Runs with the plugin also get its `kirak-dev` MCP server, and no other. Users have
+it only after installing `kirak[dev-mcp]`. The summary shows if the server
+connected and how often it was called. Results from before this column was added
+had no MCP server, so do not compare their scores with newer ones.
+
 **Not sandboxed.** The agent runs as you, limited by the tool allow-list in
 `runner/run.py` and its working directory. Where Claude Code uses PowerShell,
 `runner/approve.py` also approves the project's own `kirak` and `python`. Run only scenarios from this repo.

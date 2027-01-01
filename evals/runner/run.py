@@ -68,6 +68,7 @@ ALLOWED_TOOLS = [
     "Bash(kirak:*)", "Bash(python -m kirak:*)", "Bash(uv run kirak:*)",
     "Bash(ls:*)", "Bash(cat:*)", "Bash(pwd)", "Bash(find:*)", "Bash(head:*)", "Bash(grep:*)",
 ]
+DEV_MCP_TOOLS = "mcp__kirak-dev"  # every tool of the plugin's server, which is read-only
 
 
 def load_scenario(folder: Path) -> dict:
@@ -107,13 +108,23 @@ def approval_settings() -> str:
     return json.dumps({"hooks": {"PreToolUse": [{"matcher": "PowerShell", "hooks": [hook]}]}})
 
 
+def plugin_mcp_config() -> str:
+    """The plugin's own MCP servers, for --mcp-config.
+
+    --strict-mcp-config keeps your own servers out of a run, and the plugin's with them.
+    """
+    config = (PLUGIN_DIR / ".mcp.json").read_text(encoding="utf-8")
+    plugin_dir = json.dumps(str(PLUGIN_DIR))[1:-1]  # escaped for use inside a JSON string
+    return config.replace("${CLAUDE_PLUGIN_ROOT}", plugin_dir)
+
+
 def claude_command(scenario: dict, arm: str, model: str | None) -> list[str]:
     cmd = [claude_program(), "-p", scenario["prompt"], "--output-format", "stream-json", "--verbose",
            "--max-turns", str(scenario.get("max_turns", 60)),
            "--setting-sources", "project,local", "--strict-mcp-config", "--no-session-persistence",
            "--settings", approval_settings(), "--allowedTools", *ALLOWED_TOOLS]
     if arm == "with":
-        cmd += ["--plugin-dir", str(PLUGIN_DIR)]
+        cmd += [DEV_MCP_TOOLS, "--mcp-config", plugin_mcp_config(), "--plugin-dir", str(PLUGIN_DIR)]
     if model:
         cmd += ["--model", model]
     return cmd
@@ -121,16 +132,21 @@ def claude_command(scenario: dict, arm: str, model: str | None) -> list[str]:
 
 def summarize_stream(path: Path) -> dict:
     """Cost, turns, skills used and the final text from the stream-json transcript."""
-    info = {"cost_usd": None, "turns": None, "skills": [], "tool_calls": 0, "final": "", "is_error": None}
+    info = {"cost_usd": None, "turns": None, "skills": [], "tool_calls": 0, "mcp_servers": {}, "mcp_calls": 0,
+            "final": "", "is_error": None}
     for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
         try:
             event = json.loads(line)
         except json.JSONDecodeError:
             continue
+        if event.get("type") == "system" and event.get("subtype") == "init":
+            info["mcp_servers"] = {s.get("name"): s.get("status") for s in event.get("mcp_servers", [])}
         if event.get("type") == "assistant":
             for block in event.get("message", {}).get("content", []):
                 if isinstance(block, dict) and block.get("type") == "tool_use":
                     info["tool_calls"] += 1
+                    if str(block.get("name", "")).startswith("mcp__"):
+                        info["mcp_calls"] += 1
                     if block.get("name") == "Skill":
                         info["skills"].append(str(block.get("input", {}).get("skill", "")))
         if event.get("type") == "result":
@@ -194,17 +210,18 @@ def run_once(scenario: dict, arm: str, index: int, out: Path, model: str | None,
 
 def write_summary(out: Path, records: list[dict], model: str | None) -> None:
     lines = [f"# Eval results {out.name}", "", f"Model: {model or 'default'}", "",
-             "| Scenario | Arm | Score | Failed checks | Skills | Tool calls | Cost USD | Min |",
-             "|---|---|---|---|---|---|---|---|"]
+             "| Scenario | Arm | Score | Failed checks | Skills | MCP servers | Tool calls | MCP calls | Cost USD | Min |",
+             "|---|---|---|---|---|---|---|---|---|---|"]
     for r in records:
         failed = ", ".join(c["name"] for c in r.get("checks", []) if not c["passed"]) or ("ERROR" if r.get("error") else "-")
         if r.get("hit_max_turns"):
             failed += " [ran out of turns]"
         skills = ", ".join(sorted(set(r.get("skills", [])))) or "-"
+        servers = ", ".join(f"{name} ({status})" for name, status in r.get("mcp_servers", {}).items()) or "-"
         cost = f"{r['cost_usd']:.2f}" if isinstance(r.get("cost_usd"), (int, float)) else "-"
         score = "ERR" if r["score"] is None else f"{r['score']:.2f}"
-        lines.append(f"| {r['scenario']} | {r['arm']} | {score} | {failed} | {skills} | "
-                     f"{r.get('tool_calls', '-')} | {cost} | {r['minutes']} |")
+        lines.append(f"| {r['scenario']} | {r['arm']} | {score} | {failed} | {skills} | {servers} | "
+                     f"{r.get('tool_calls', '-')} | {r.get('mcp_calls', '-')} | {cost} | {r['minutes']} |")
     by_arm: dict[str, list[float]] = {}
     for r in records:
         if r["score"] is not None:
