@@ -1,0 +1,12 @@
+id = "22-team-task-permissions"
+title = "Members change their own tasks, company owners change all"
+tags = ["hard", "access"]
+max_turns = 70
+timeout_minutes = 30
+prompt = """
+This folder is a Kirak project: a task tracker where users belong to companies. Today every member can change or remove any task of their company. Change that: a member may change or remove only their own tasks (owner_id), and an owner of the company any task of that company. A user can be an owner in one company and a plain member in another. Members still see all tasks of their companies, and nobody sees or changes anything of a company they do not belong to. A member cannot give their task to somebody else, an owner can. Our app calls Kirak's own /tasks endpoints; keep it that way. Update the database if you change the models.
+"""
+
+[[assert]]
+kind = "app_tests"
+file = "app_tests.py"

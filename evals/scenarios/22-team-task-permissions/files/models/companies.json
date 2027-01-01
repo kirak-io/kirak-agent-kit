@@ -1,0 +1,51 @@
+{
+  "$schema": "../.kirak/model.schema.json",
+  "table": "companies",
+  "tenant": {
+    "self": true,
+    "creator_role": "owner"
+  },
+  "indexes": [
+    {
+      "columns": [
+        "created_at"
+      ]
+    }
+  ],
+  "schema": {
+    "name": {
+      "type": "string",
+      "max_length": 100,
+      "required": true
+    }
+  },
+  "access": {
+    "fetch": [
+      {
+        "role": "user"
+      },
+      {
+        "role": "system"
+      }
+    ],
+    "create": [
+      {
+        "role": "user"
+      },
+      {
+        "role": "system"
+      }
+    ],
+    "update": [
+      {
+        "role": "user",
+        "tenant_roles": [
+          "owner"
+        ]
+      },
+      {
+        "role": "system"
+      }
+    ]
+  }
+}

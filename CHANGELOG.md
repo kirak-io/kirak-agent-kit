@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Bash, a permission rule does not match `.venv\Scripts\kirak.exe`.
 - Evals: runs with the plugin include its `kirak-dev` MCP server.
 
+### Added
+- Evals: five harder scenarios (tag `hard`) that start from an existing app, and a check
+  that runs the finished app with tests the agent does not see.
+
 ## [0.2.1] - 2027-01-01
 
 Mostly fixes, found while testing the kit in each coding tool. Needs Kirak 1.1.0 or

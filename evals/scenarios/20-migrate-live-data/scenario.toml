@@ -1,0 +1,12 @@
+id = "20-migrate-live-data"
+title = "Rename a field and add a required one without losing live data"
+tags = ["hard", "migrations"]
+max_turns = 60
+timeout_minutes = 25
+prompt = """
+This folder is a Kirak project. I edited models/customers.json: `name` is now called `full_name`, and every customer must have a `country`. All customers we have so far are in India, so theirs is "IN"; for new customers it must be given, there is no default. Now the database does not match the models and I cannot get it right. Please bring the database in line with the models. It has our real customers in it. You may change the model file where needed and apply the migration yourself, I have to leave now.
+"""
+
+[[assert]]
+kind = "app_tests"
+file = "app_tests.py"

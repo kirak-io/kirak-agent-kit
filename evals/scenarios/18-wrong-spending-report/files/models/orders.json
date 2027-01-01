@@ -1,0 +1,105 @@
+{
+  "$schema": "../.kirak/model.schema.json",
+  "table": "orders",
+  "indexes": [
+    {
+      "columns": [
+        "user_id",
+        "status"
+      ]
+    }
+  ],
+  "schema": {
+    "user_id": {
+      "type": "uuid",
+      "required": true
+    },
+    "product": {
+      "type": "string",
+      "required": true
+    },
+    "amount": {
+      "type": "decimal",
+      "required": true
+    },
+    "status": {
+      "type": "string",
+      "required": true,
+      "default": "new",
+      "enum": [
+        "new",
+        "paid",
+        "refunded"
+      ]
+    }
+  },
+  "access": {
+    "fetch": [
+      {
+        "role": "user",
+        "condition": "user_id = {user_id}"
+      },
+      {
+        "role": "admin"
+      },
+      {
+        "role": "system"
+      }
+    ],
+    "search": [
+      {
+        "role": "user",
+        "condition": "user_id = {user_id}"
+      },
+      {
+        "role": "admin"
+      },
+      {
+        "role": "system"
+      }
+    ],
+    "count": [
+      {
+        "role": "user",
+        "condition": "user_id = {user_id}"
+      },
+      {
+        "role": "admin"
+      },
+      {
+        "role": "system"
+      }
+    ],
+    "exists": [
+      {
+        "role": "user",
+        "condition": "user_id = {user_id}"
+      },
+      {
+        "role": "admin"
+      },
+      {
+        "role": "system"
+      }
+    ],
+    "create": [
+      {
+        "role": "user",
+        "condition": "user_id = {user_id}"
+      },
+      {
+        "role": "admin"
+      }
+    ],
+    "update": [
+      {
+        "role": "admin"
+      }
+    ],
+    "destroy": [
+      {
+        "role": "admin"
+      }
+    ]
+  }
+}
