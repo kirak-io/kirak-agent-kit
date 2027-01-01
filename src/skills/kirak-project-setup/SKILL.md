@@ -89,6 +89,10 @@ The sample model is a starting point, not a pattern to copy: apply the
   never change anything. The developer may allow them in the coding tool's
   permission settings so they run without a prompt. Never allow `db migrate`,
   `db reset`, `env push`, `deploy`, or `upgrade --apply` that way.
+- In Claude Code, suggest this plugin's option "Run read-only kirak commands
+  without asking" (in `/config`) instead of permission rules. On Windows without
+  Git Bash, a rule does not match `.venv\Scripts\kirak.exe`. The developer turns
+  the option on; never change it for them.
 - The plugin bundles a `kirak-dev` MCP launcher (`--read-only --features
   facts,debug` by default: 13 read-only facts and debugging tools). Installing
   `kirak[dev-mcp]` in the project's environment activates it after a reconnect

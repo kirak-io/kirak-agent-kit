@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- `kirak-project-setup` and the README recommend the plugin's own option for running
+  read-only `kirak` commands without a prompt in Claude Code. On Windows without Git
+  Bash, a permission rule does not match `.venv\Scripts\kirak.exe`.
+- Evals: runs with the plugin include its `kirak-dev` MCP server.
+
 ## [0.2.1] - 2027-01-01
 
 Mostly fixes, found while testing the kit in each coding tool. Needs Kirak 1.1.0 or
