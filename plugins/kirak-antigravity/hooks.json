@@ -1,5 +1,24 @@
 {
   "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh ./hooks/kirak-hook.sh antigravity post-edit || powershell -NoProfile -ExecutionPolicy Bypass -File ./hooks/kirak-hook.ps1 antigravity post-edit",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "sh ./hooks/kirak-hook.sh antigravity session-start || powershell -NoProfile -ExecutionPolicy Bypass -File ./hooks/kirak-hook.ps1 antigravity session-start",
+        "timeout": 60
+      }
+    ],
     "PreToolUse": [
       {
         "matcher": "run_command",
@@ -7,7 +26,7 @@
           {
             "type": "command",
             "command": "sh ./hooks/kirak-hook.sh antigravity pre-bash || powershell -NoProfile -ExecutionPolicy Bypass -File ./hooks/kirak-hook.ps1 antigravity pre-bash",
-            "timeout": 30
+            "timeout": 60
           }
         ]
       }

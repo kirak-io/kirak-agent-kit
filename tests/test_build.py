@@ -141,6 +141,8 @@ def test_all_tool_outputs(kit):
     assert "$schema" not in ag_manifest
     assert (ag / "rules" / "AGENTS.md").is_file()
     assert (ag / "skills" / "kirak-example" / "SKILL.md").is_file()
-    assert set(load(ag / "hooks.json")["hooks"]) == {"PreToolUse"}
+    ag_hooks = load(ag / "hooks.json")["hooks"]
+    assert set(ag_hooks) == {"PostToolUse", "SessionStart", "PreToolUse"}
+    assert "matcher" not in ag_hooks["SessionStart"][0]  # Antigravity would skip the whole file
     for rel in build.MARKETPLACE_FILES.values():
         assert load(kit / rel)["plugins"][0]["name"] == "kirak"

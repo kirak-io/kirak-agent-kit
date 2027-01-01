@@ -237,13 +237,43 @@ def test_cursor_replies(project):
     assert "Kirak first" in session["additional_context"]
 
 
-def test_antigravity_guards_commands_only(project):
+def test_antigravity_guards_commands(project):
     event = {"toolCall": {"name": "run_command", "args": {"CommandLine": "kirak db reset"}}}
     reply = kirak_hook.handle("antigravity", "pre-bash", project, event)
     assert reply == {"decision": "force_ask", "reason": reply["reason"]}
     event["toolCall"]["args"]["CommandLine"] = "kirak info"
     assert kirak_hook.handle("antigravity", "pre-bash", project, event) is None
-    assert kirak_hook.handle("antigravity", "session-start", project, {}) is None
+
+
+def test_antigravity_session_start(project):
+    reply = kirak_hook.handle("antigravity", "session-start", project, {})
+    assert "This is a Kirak project" in reply["injectSteps"][0]["systemMessage"]["systemMessage"]
+
+
+def test_antigravity_adds_the_edit_check_to_the_tool_result(project):
+    (project / "src" / "probe.py").write_text("import psycopg2\n", encoding="utf-8")
+    event = {"cwd": str(project), "error": "", "result": "Created file.",
+             "toolCall": {"name": "write_file", "args": {"Path": str(project / "src" / "probe.py")}}}
+    reply = kirak_hook.handle("antigravity", "post-edit", project, event)
+    assert reply["overwriteResult"].startswith("Created file.\n\nKirak-first check")
+    event["toolCall"]["args"]["Path"] = str(project / "notes.txt")
+    assert kirak_hook.handle("antigravity", "post-edit", project, event) is None
+
+
+@pytest.mark.parametrize("tool,event", [
+    ("copilot", {"tool_name": "Read", "tool_input": {"path": "src/probe.py"}}),
+    ("cursor", {"tool_name": "Grep", "tool_input": {"path": "src/probe.py"}}),
+    ("antigravity", {"toolCall": {"name": "read_file", "args": {"Path": "src/probe.py"}}}),
+])
+def test_reading_a_file_is_silent(project, tool, event):
+    (project / "src" / "probe.py").write_text("import psycopg2\n", encoding="utf-8")
+    assert kirak_hook.handle(tool, "post-edit", project, event) is None
+
+
+@pytest.mark.parametrize("name", ["Edit", "Write", "MultiEdit", "apply_patch", "create", "create_file",
+                                  "replace_string_in_file", "write_file", "edit_file"])
+def test_edit_tool_names(name):
+    assert kirak_hook.is_edit({"tool_name": name})
 
 
 def test_unknown_tool_is_silent(project):

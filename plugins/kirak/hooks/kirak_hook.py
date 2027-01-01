@@ -326,14 +326,26 @@ def before_command(root: Path, command: str) -> Tuple[Optional[str], str]:
 
 CLAUDE_STYLE = {"claude", "codex", "copilot"}  # same hook I/O schema
 PATCH_FILE_RE = re.compile(r"^\*\*\* (?:Add|Update|Delete) File: (.+)$", re.M)
+EDIT_TOOL_RE = re.compile(r"edit|write|create|patch|replace|insert", re.I)
+
+
+def tool_input_of(event: dict):
+    return (event.get("tool_input") or event.get("toolInput")
+            or (event.get("toolCall") or {}).get("args") or {})  # toolCall: Antigravity
+
+
+def is_edit(event: dict) -> bool:
+    """Copilot and Cursor also send reads and searches; an event without a tool name counts as an edit."""
+    name = event.get("tool_name") or event.get("toolName") or (event.get("toolCall") or {}).get("name")
+    return not name or EDIT_TOOL_RE.search(str(name)) is not None
 
 
 def edited_paths(event: dict) -> List[str]:
-    """Edited file paths from any tool's payload (Write/Edit, apply_patch, Cursor)."""
-    tool_input = event.get("tool_input") or event.get("toolInput") or {}
+    """Edited file paths from any tool's payload (Write/Edit, apply_patch, Cursor, Antigravity)."""
+    tool_input = tool_input_of(event)
     paths = []
     if isinstance(tool_input, dict):
-        for key in ("file_path", "path", "target_file", "filePath"):
+        for key in ("file_path", "path", "target_file", "filePath", "Path"):
             if tool_input.get(key):
                 paths.append(str(tool_input[key]))
         for key in ("command", "patch", "input"):
@@ -348,8 +360,7 @@ def edited_paths(event: dict) -> List[str]:
 
 
 def command_of(event: dict) -> str:
-    tool_input = (event.get("tool_input") or event.get("toolInput")
-                  or (event.get("toolCall") or {}).get("args") or {})  # toolCall: Antigravity
+    tool_input = tool_input_of(event)
     if isinstance(tool_input, dict):
         for key in ("command", "CommandLine", "commandLine", "cmd"):
             if tool_input.get(key):
@@ -390,7 +401,12 @@ def cursor_reply(name: str, block: Optional[str], context: Optional[str], decisi
 
 def antigravity_reply(name: str, block: Optional[str], context: Optional[str], decision: Optional[str] = None,
                       reason: str = "") -> Optional[dict]:
-    """Antigravity: only PreToolUse can answer (decision + reason); other events are not wired yet."""
+    """Antigravity: a decision, a message at the start, or a new text for the tool's result."""
+    text = "\n\n".join(t for t in (block, context) if t)
+    if name == "session-start" and text:
+        return {"injectSteps": [{"systemMessage": {"systemMessage": text}}]}
+    if name == "post-edit" and text:
+        return {"overwriteResult": text}
     if name == "pre-bash" and decision:
         # A plain "ask" does not stop the command there.
         return {"decision": "force_ask" if decision == "ask" else decision, "reason": reason}
@@ -406,12 +422,17 @@ def handle(tool: str, name: str, root: Path, event: dict) -> Optional[dict]:
     if reply is None:
         return None
     if name == "post-edit":
+        if not is_edit(event):
+            return None
         cwd = event.get("cwd") or (event.get("workspacePaths") or [None])[0]
         rel = [r for r in (project_relative(p, root, cwd) for p in edited_paths(event)) if r]
         if not rel:
             return None
         block, context = after_edit(root, rel)
-        return reply(name, block, context)
+        answer = reply(name, block, context)
+        if answer and "overwriteResult" in answer:  # it replaces the tool's own result, so keep that
+            answer["overwriteResult"] = f"{event.get('result') or ''}\n\n{answer['overwriteResult']}".strip()
+        return answer
     if name == "session-start":
         return reply(name, None, session_context(root))
     if name == "pre-bash":

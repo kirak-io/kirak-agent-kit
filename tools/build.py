@@ -65,6 +65,7 @@ MCP_COMMAND = "kirak-mcp"
 COPIED_DIRS = ("commands", "agents")
 RULE_SOURCE = "rules/kirak.md"
 ANTIGRAVITY_SUFFIX = "-antigravity"
+ANTIGRAVITY_TIMEOUT_S = 60  # its default of 30 is too short for validate plus the migration preview
 
 # Paths of the generated marketplace files, relative to the repository root.
 MARKETPLACE_FILES = {
@@ -90,7 +91,9 @@ HOOK_EVENTS = {
     "cursor": (("postToolUse", None, "post-edit"),
                ("sessionStart", None, "session-start"),
                ("beforeShellExecution", None, "pre-bash")),
-    "antigravity": (("PreToolUse", "run_command", "pre-bash"),),
+    "antigravity": (("PostToolUse", "write_file|edit_file", "post-edit"),
+                    ("SessionStart", None, "session-start"),
+                    ("PreToolUse", "run_command", "pre-bash")),
 }
 # The plugin-root variable each tool expands in hook commands.
 ROOT_VARS = {
@@ -242,8 +245,9 @@ def antigravity_hook_command(event: str) -> str:
 def antigravity_hooks() -> dict:
     hooks: dict[str, list] = {}
     for event, matcher, name in HOOK_EVENTS["antigravity"]:
-        hooks.setdefault(event, []).append({"matcher": matcher, "hooks": [
-            {"type": "command", "command": antigravity_hook_command(name), "timeout": 30}]})
+        entry = {"type": "command", "command": antigravity_hook_command(name), "timeout": ANTIGRAVITY_TIMEOUT_S}
+        # SessionStart takes no matcher group; one wrong entry makes Antigravity skip the whole file.
+        hooks.setdefault(event, []).append(entry if matcher is None else {"matcher": matcher, "hooks": [entry]})
     return {"hooks": hooks}
 
 

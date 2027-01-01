@@ -101,8 +101,9 @@ def test_copilot_hook_in_powershell(project, tmp_path):
 # ----- Antigravity: one line for sh and cmd, run in the plugin folder --------------------------------
 
 
-def antigravity_hook(event: dict, **env: str) -> subprocess.CompletedProcess:
-    line = load(ANTIGRAVITY / "hooks.json")["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+def antigravity_hook(event: dict, name: str = "PreToolUse", **env: str) -> subprocess.CompletedProcess:
+    entry = load(ANTIGRAVITY / "hooks.json")["hooks"][name][0]
+    line = entry.get("hooks", [entry])[0]["command"]
     command = f'cmd /d /s /c "{line}"' if os.name == "nt" else ["sh", "-c", line]
     return run(command, ANTIGRAVITY, event, **env)
 
@@ -123,6 +124,16 @@ def test_antigravity_hook_finds_the_project_in_the_event(project, tmp_path):
     assert antigravity_hook(antigravity_event(project, "kirak info")).stdout == b""
     outside = antigravity_hook(antigravity_event(tmp_path, "kirak deploy"))
     assert (outside.returncode, outside.stdout) == (0, b"")
+
+
+def test_antigravity_hook_after_an_edit_and_at_the_start(project):
+    (project / "probe.py").write_text("import psycopg2\n", encoding="utf-8")
+    event = {"cwd": str(project), "result": "Created caf\u00e9.",
+             "toolCall": {"name": "write_file", "args": {"Path": str(project / "probe.py")}}}
+    result = json.loads(antigravity_hook(event, "PostToolUse").stdout)["overwriteResult"]
+    assert result.startswith("Created caf\u00e9.") and "psycopg2" in result
+    start = json.loads(antigravity_hook({"cwd": str(project)}, "SessionStart").stdout)
+    assert "This is a Kirak project" in start["injectSteps"][0]["systemMessage"]["systemMessage"]
 
 
 @needs_windows
