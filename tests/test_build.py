@@ -111,13 +111,13 @@ def test_committed_output_is_current():
 
 
 def test_antigravity_agent_gets_its_own_tool_names(kit):
-    agent = "---\nname: reviewer\ntools: Read, Glob, Grep, Bash\n---\n\ntools: Read stays in the text.\n"
+    agent = "---\nname: reviewer\ntools: Read, Glob, Grep, Bash, PowerShell\n---\n\ntools: Read stays in the text.\n"
     write(kit / "src" / "agents" / "reviewer.md", agent)
     build.build(kit, kit)
     plugins = kit / "plugins"
     assert (plugins / "kirak" / "agents" / "reviewer.md").read_text(encoding="utf-8") == agent
     assert (plugins / "kirak-antigravity" / "agents" / "reviewer.md").read_text(encoding="utf-8") == agent.replace(
-        "tools: Read, Glob, Grep, Bash", "tools: [read_file, run_command]")
+        "tools: Read, Glob, Grep, Bash, PowerShell", "tools: [read_file, run_command]")
 
 
 def test_antigravity_agent_with_an_unknown_tool_fails(kit):

@@ -67,7 +67,8 @@ COPIED_DIRS = ("commands", "agents")
 RULE_SOURCE = "rules/kirak.md"
 ANTIGRAVITY_SUFFIX = "-antigravity"
 # Claude Code tool name -> Antigravity's. It has no search or list tool, so the shell does that.
-ANTIGRAVITY_TOOLS = {"Read": "read_file", "Glob": "run_command", "Grep": "run_command", "Bash": "run_command"}
+ANTIGRAVITY_TOOLS = {"Read": "read_file", "Glob": "run_command", "Grep": "run_command",
+                     "Bash": "run_command", "PowerShell": "run_command"}
 AGENT_TOOLS_RE = re.compile(r"\A(---\n(?:(?!---\n).*\n)*?tools: )(.+)$", re.M)
 ICON = "icon.png"
 LOGO = "logo.svg"
