@@ -348,7 +348,8 @@ def edited_paths(event: dict) -> List[str]:
 
 
 def command_of(event: dict) -> str:
-    tool_input = event.get("tool_input") or event.get("toolInput") or {}
+    tool_input = (event.get("tool_input") or event.get("toolInput")
+                  or (event.get("toolCall") or {}).get("args") or {})  # toolCall: Antigravity
     if isinstance(tool_input, dict):
         for key in ("command", "CommandLine", "commandLine", "cmd"):
             if tool_input.get(key):
@@ -391,7 +392,8 @@ def antigravity_reply(name: str, block: Optional[str], context: Optional[str], d
                       reason: str = "") -> Optional[dict]:
     """Antigravity: only PreToolUse can answer (decision + reason); other events are not wired yet."""
     if name == "pre-bash" and decision:
-        return {"decision": decision, "reason": reason}
+        # A plain "ask" does not stop the command there.
+        return {"decision": "force_ask" if decision == "ask" else decision, "reason": reason}
     return None
 
 

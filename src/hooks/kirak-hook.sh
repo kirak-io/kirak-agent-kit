@@ -6,12 +6,23 @@
 # Otherwise runs kirak_hook.py with the project's own Python, so the hook always
 # uses the Kirak version the project runs on. stdin (the tool's event JSON)
 # passes through unchanged.
+#
+# Antigravity runs hooks in the plugin folder, which can be outside the project,
+# and names the project only in the event's "cwd".
 
 tool="$1"
 event="$2"
 here=$(dirname "$0")
 
-dir="${CLAUDE_PROJECT_DIR:-${PWD}}"
+if [ "$tool" = antigravity ] && [ -z "$KIRAK_HOOK_DIR" ]; then
+    input=$(cat)
+    KIRAK_HOOK_DIR=$(printf '%s' "$input" | sed -nE 's/.*[{,] *"cwd" *: *"(([^"\\]|\\.)*)".*/\1/p' | sed 's/\\\\/\//g')
+    export KIRAK_HOOK_DIR="${KIRAK_HOOK_DIR:-${PWD}}"
+    printf '%s' "$input" | sh "$0" "$tool" "$event"
+    exit 0
+fi
+
+dir="${KIRAK_HOOK_DIR:-${CLAUDE_PROJECT_DIR:-${PWD}}}"
 root=""
 while [ -n "$dir" ]; do
     if [ -f "$dir/kirak.json" ]; then

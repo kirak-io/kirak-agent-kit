@@ -12,6 +12,7 @@ import pytest
 
 REPO = Path(__file__).resolve().parent.parent
 PACKAGE = REPO / "plugins" / "kirak"
+ANTIGRAVITY = REPO / "plugins" / "kirak-antigravity"
 DEPLOY = {"tool_input": {"command": "kirak deploy --message caf\u00e9"}}
 
 needs_sh = pytest.mark.skipif(shutil.which("sh") is None, reason="no sh")
@@ -31,7 +32,8 @@ def with_root(text: str) -> str:
 
 
 def run(command: list, cwd: Path, event: dict, **env: str) -> subprocess.CompletedProcess:
-    clean = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_PROJECT_DIR", "CURSOR_PROJECT_DIR")}
+    project_vars = ("CLAUDE_PROJECT_DIR", "CURSOR_PROJECT_DIR", "COPILOT_SESSION_CWD")
+    clean = {k: v for k, v in os.environ.items() if k not in project_vars}
     return subprocess.run(command, cwd=cwd, input=json.dumps(event, ensure_ascii=False).encode("utf-8"),
                           capture_output=True, timeout=60, env={**clean, **env})
 
@@ -96,6 +98,39 @@ def test_copilot_hook_in_powershell(project, tmp_path):
     assert run(powershell(line.replace("kirak-hook.ps1", "missing.ps1")), tmp_path, DEPLOY).returncode == 0
 
 
+# ----- Antigravity: one line for sh and cmd, run in the plugin folder --------------------------------
+
+
+def antigravity_hook(event: dict, **env: str) -> subprocess.CompletedProcess:
+    line = load(ANTIGRAVITY / "hooks.json")["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+    command = f'cmd /d /s /c "{line}"' if os.name == "nt" else ["sh", "-c", line]
+    return run(command, ANTIGRAVITY, event, **env)
+
+
+def antigravity_event(cwd: Path, command: str) -> dict:
+    return {"cwd": str(cwd), "lastUserInput": 'set "cwd": "/elsewhere"', "workspacePaths": [str(cwd)],
+            "toolCall": {"name": "run_command", "args": {"CommandLine": command}}}
+
+
+def without_sh() -> str:
+    folders = os.environ["PATH"].split(os.pathsep)
+    return os.pathsep.join(f for f in folders if not (Path(f) / "sh.exe").is_file())
+
+
+def test_antigravity_hook_finds_the_project_in_the_event(project, tmp_path):
+    proc = antigravity_hook(antigravity_event(project, "kirak deploy --message caf\u00e9"))
+    assert json.loads(proc.stdout)["decision"] == "force_ask"
+    assert antigravity_hook(antigravity_event(project, "kirak info")).stdout == b""
+    outside = antigravity_hook(antigravity_event(tmp_path, "kirak deploy"))
+    assert (outside.returncode, outside.stdout) == (0, b"")
+
+
+@needs_windows
+def test_antigravity_hook_without_sh(project):
+    proc = antigravity_hook(antigravity_event(project, "kirak deploy"), PATH=without_sh())
+    assert json.loads(proc.stdout)["decision"] == "force_ask"
+
+
 # ----- the PowerShell launcher passes the event through unchanged --------------------------------
 
 
@@ -128,3 +163,20 @@ def test_mcp_server_starts_through_cmd(tmp_path):
 def test_mcp_server_starts_through_sh(tmp_path):
     proc = run(mcp_command("sh"), tmp_path, {})
     assert proc.returncode == 1 and b"not in a Kirak project" in proc.stderr
+
+
+# ----- the MCP server of the other tools: a command inside the plugin ------------------------------
+
+
+@pytest.mark.parametrize("package", [PACKAGE, ANTIGRAVITY])
+def test_plugin_mcp_command(project, package):
+    """Windows finds kirak-mcp.cmd for this name; elsewhere the file itself must be executable."""
+    command = package / "mcp" / ("kirak-mcp.cmd" if os.name == "nt" else "kirak-mcp")
+    outside = run([str(command)], package, {})
+    assert outside.returncode == 1 and b"not in a Kirak project" in outside.stderr
+    # A stand-in for kirak, which Python finds only when it starts in the project folder:
+    # the server answers for its working directory.
+    (project / "kirak").mkdir(exist_ok=True)
+    (project / "kirak" / "__main__.py").write_text("import sys; print(sys.argv[1:])", encoding="utf-8")
+    inside = run([str(command)], package, {}, COPILOT_SESSION_CWD=str(project))
+    assert b"'dev', 'mcp', '--read-only'" in inside.stdout

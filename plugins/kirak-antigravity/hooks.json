@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"${PLUGIN_ROOT}/hooks/kirak-hook.sh\" antigravity pre-bash",
+            "command": "sh ./hooks/kirak-hook.sh antigravity pre-bash || powershell -NoProfile -ExecutionPolicy Bypass -File ./hooks/kirak-hook.ps1 antigravity pre-bash",
             "timeout": 30
           }
         ]
