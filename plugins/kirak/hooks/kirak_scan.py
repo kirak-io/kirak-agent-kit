@@ -1,5 +1,5 @@
 """
-Kirak-first scan of project Python (plan 3.3 hook H6, guardrails G2, G4-G6).
+Kirak-first scan of project Python (hook H6, guardrails G2, G4-G6).
 
 Finds code that goes around Kirak: an own database connection, raw SQL, a vendor
 SDK used outside a Kirak provider class, settings read from the environment.
@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, List, Optional, Set
 
-# Third-party names, not Kirak facts (plan 3.8): the kit may carry them.
+# Third-party names, not Kirak facts: the kit may carry them.
 DB_MODULES = {
     "asyncpg", "psycopg", "psycopg2", "pymysql", "aiomysql", "mysql", "MySQLdb",
     "sqlite3", "aiosqlite", "sqlalchemy", "peewee", "tortoise", "databases", "pony", "sqlmodel",

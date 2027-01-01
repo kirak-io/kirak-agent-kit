@@ -19,8 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   system.
 
 ### Security
-- The opt-in approval of read-only `kirak` commands refuses commands with
-  parentheses or braces: PowerShell runs code inside them.
+- The opt-in approval of read-only `kirak` commands no longer approves a command
+  with parentheses or braces, because PowerShell can run code inside them. The
+  coding tool's normal permission check decides instead.
 
 ## [0.2.0] - 2026-12-29
 

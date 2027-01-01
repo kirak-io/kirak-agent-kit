@@ -6,7 +6,7 @@ Render src/ into the installable plugin packages and marketplace files.
 
 Output (committed; marketplaces install from git):
 
-    plugins/kirak/                          universal package (plan 3.2)
+    plugins/kirak/                          universal package
       plugin.json                           Agent Plugins 1.0 core + extensions.com.openai (Codex)
       .claude-plugin/plugin.json            Claude Code manifest
       .cursor-plugin/plugin.json            Cursor manifest
@@ -72,7 +72,7 @@ MARKETPLACE_FILES = {
     "copilot": Path(".github") / "plugin" / MARKETPLACE,
 }
 
-# Hook events per tool (plan 3.3): (tool event, matcher or None, kit event).
+# Hook events per tool: (tool event, matcher or None, kit event).
 # kirak_hook.py filters by edited path and command itself, so a tool without a
 # known tool-name matcher gets none.
 HOOK_EVENTS = {
@@ -182,9 +182,10 @@ def windows_hook_command(tool: str, event: str) -> str:
 
 
 def powershell_hook_command(tool: str, event: str) -> str:
-    """For a tool that already runs the hook in PowerShell: starting a second one costs about a second.
+    """For a tool that already runs the hook in PowerShell, so no second, slow start is needed.
 
-    The variable is the process's execution policy; by default Windows runs no script files.
+    Windows runs no script files by default. The variable allows them in this process only;
+    it does not change the user's or the machine's execution policy.
     """
     return (f"$env:PSExecutionPolicyPreference='Bypass'; "
             f'& "{ROOT_VARS[tool]}/hooks/kirak-hook.ps1" {tool} {event}')
