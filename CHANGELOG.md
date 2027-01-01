@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2027-01-01
+
+Mostly fixes, found while testing the kit in each coding tool. Needs Kirak 1.1.0 or
+later, as before.
+
 ### Fixed
 - Windows without Git Bash: the Claude Code hooks and the `kirak-dev` MCP
   server now start. They needed `sh`.
@@ -20,7 +25,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   never answered before. It also works when the plugin is installed for all projects.
 - Google Antigravity on Windows without Git Bash: the guard and the `kirak-dev`
   MCP server start.
-- README: the install steps for GitHub Copilot in VS Code.
+- The PowerShell hook launcher passes the event through unchanged; on a UTF-8
+  console it used to turn every hook off. The hook script reads UTF-8 on every
+  system.
+- README: the install steps for GitHub Copilot in VS Code, and that installing in
+  Claude Code and GitHub Copilot needs `git`.
 - GitHub Copilot and Grok Build: the check after an edit no longer runs when a file is
   only read. In Copilot it kept the agent from reading a `kirak.json` with an error.
 - Google Antigravity: the `kirak-reviewer` agent loads. Its tool list was in the
@@ -40,10 +49,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The notes at the start of a session say when `kirak[dev-mcp]` is missing, so the
   agent knows why the `kirak-dev` MCP server did not start.
 - An icon for Claude Code and a logo for Google Antigravity.
-- README: installing in Claude Code and GitHub Copilot needs `git`.
-- The PowerShell hook launcher passes the event through unchanged; on a UTF-8
-  console it used to turn every hook off. The hook script reads UTF-8 on every
-  system.
 
 ### Security
 - The opt-in approval of read-only `kirak` commands no longer approves a command
