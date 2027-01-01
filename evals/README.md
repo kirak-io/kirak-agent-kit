@@ -10,7 +10,7 @@ has no custom-code graders and refuses shell access on native Windows.
 docker run -d --name kirak-eval-pg -e POSTGRES_PASSWORD=kirakeval -p 55432:5432 postgres:16
 
 # wheel cache for fast, offline fixture venvs (kirak comes from ../kirak)
-.venv/Scripts/python.exe -m pip wheel -w evals/.cache/wheels "../kirak[postgres,notifications-ses]" python-dotenv pytest httpx
+.venv/Scripts/python.exe -m pip wheel -w evals/.cache/wheels "../kirak[postgres,notifications-ses,ai,ai-openai,ai-anthropic,mcp]" python-dotenv pytest httpx
 ```
 
 ## Run
@@ -31,7 +31,8 @@ venv and database, then runs `claude -p` with or without
 `evals/results/<timestamp>/summary.md` and `results.json`.
 
 **Not sandboxed.** The agent runs as you, limited by the tool allow-list in
-`runner/run.py` and its working directory. Run only scenarios from this repo.
+`runner/run.py` and its working directory. Where Claude Code uses PowerShell,
+`runner/approve.py` also approves the project's own `kirak` and `python`. Run only scenarios from this repo.
 Each run uses Claude usage (roughly USD 0.5-3 at list price per scenario);
 the runner stops at the first usage-limit message.
 
