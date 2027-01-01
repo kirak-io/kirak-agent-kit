@@ -26,7 +26,7 @@ def project(tmp_path_factory) -> Path:
 def run_hook(monkeypatch, capsys, project: Path, name: str, event: dict, env: dict = None) -> dict:
     for key, value in (env or {}).items():
         monkeypatch.setenv(key, value)
-    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(event)))
+    monkeypatch.setattr(sys, "stdin", io.TextIOWrapper(io.BytesIO(json.dumps(event).encode("utf-8"))))
     assert kirak_hook.main(["kirak_hook.py", "claude", name, str(project)]) == 0
     out = capsys.readouterr().out
     return json.loads(out) if out else {}
@@ -190,6 +190,8 @@ def test_read_only_commands(command):
     "kirak info --json | sh",
     "kirak info $(whoami)",
     "kirak info `whoami`",
+    "kirak info (Remove-Item x)",
+    "kirak info @{a=1}",
     "kirak info --json > out.txt",
     "kirak info\nrm -rf /",
     "kirak validate --unknown-flag",

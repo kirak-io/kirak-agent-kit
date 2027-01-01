@@ -206,7 +206,8 @@ def session_context(root: Path) -> str:
 
 # ----- H4 / H5: before a shell command --------------------------------------------------
 
-SHELL_META_RE = re.compile(r"[;&|<>`\n\r]|\$\(")
+# Parentheses and braces too: PowerShell runs (...) inside an argument.
+SHELL_META_RE = re.compile(r"[;&|<>`(){}\n\r]")
 READ_ONLY_FLAGS = {
     "--json", "--strict", "--code", "--dry-run", "--check", "--file", "--override", "--extras",
     "--dir", "-d", "--env-names-file", "--print", "--options", "--deployed", "--instance",
@@ -422,8 +423,9 @@ def main(argv: List[str]) -> int:
         return 0
     tool, name, root = argv[1], argv[2], Path(argv[3])
     try:
-        event = json.loads(sys.stdin.read() or "{}")
-    except json.JSONDecodeError:
+        # Bytes, not text: Windows would decode the tool's UTF-8 with the system code page.
+        event = json.loads(sys.stdin.buffer.read().decode("utf-8-sig") or "{}")
+    except ValueError:
         return 0
     try:
         reply = handle(tool, name, root, event)
