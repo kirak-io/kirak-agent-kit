@@ -73,6 +73,11 @@ a plain name or a `./` path in the plugin; on Windows `./mcp/kirak-mcp` starts
 `kirak-mcp.cmd`. The server runs in the plugin folder and finds the project in
 `COPILOT_SESSION_CWD`. `kirak_project_info` answers, also in VS Code 1.151.1.
 
+Context for the model (Copilot CLI 1.0.129): `SessionStart` and `PostToolUse` need
+`additionalContext` at the top level of the reply. Inside `hookSpecificOutput`, where
+Claude Code reads it, it does not reach the model. `decision` and `permissionDecision`
+work as in Claude Code. Not checked in VS Code yet.
+
 `PostToolUse` (Copilot CLI 1.0.129) also comes for reads: `tool_name` is `Edit` or
 `Read`, and an edit's `tool_input` is the patch text. The hook script skips reads.
 

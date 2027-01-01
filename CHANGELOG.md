@@ -25,6 +25,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   only read. In Copilot it kept the agent from reading a `kirak.json` with an error.
 - Google Antigravity: the `kirak-reviewer` agent loads. Its tool list was in the
   wrong format, so Antigravity skipped it.
+- GitHub Copilot: the notes at the start of a session, the migration reminder and the
+  Kirak-first check after an edit reach the model. They were in a part of the reply
+  that Copilot does not read.
+- The notes at the start of a session are ready over a second sooner.
+- `kirak-reviewer` can run `kirak` in Claude Code on Windows without Git Bash.
 - `/kirak-new-model`: the Kirak-first rules no longer split the list of steps.
 
 ### Added

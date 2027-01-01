@@ -120,6 +120,24 @@ def test_session_start_gives_version_and_guardrails(monkeypatch, capsys, project
     assert "raw SQL" in context and "access block" in context
 
 
+def test_session_start_does_not_start_the_cli(monkeypatch, project):
+    monkeypatch.setattr(kirak_hook, "kirak", lambda *args: pytest.fail("slow"))
+    assert "(Kirak unknown" not in kirak_hook.session_context(project)
+
+
+def test_session_start_names_old_schemas(monkeypatch, project):
+    path = project / ".kirak" / "model.schema.json"
+    original = path.read_bytes()
+    path.write_text("{}", encoding="utf-8")
+    try:
+        direct = kirak_hook.version_and_stale_schemas(project)
+        monkeypatch.setattr(kirak_hook.importlib, "import_module", lambda name: 1 / 0)
+        assert direct == kirak_hook.version_and_stale_schemas(project)  # the CLI says the same
+    finally:
+        path.write_bytes(original)
+    assert direct[1] == [".kirak/model.schema.json"]
+
+
 @pytest.mark.parametrize("installed", [True, False])
 def test_session_start_says_when_the_dev_mcp_package_is_missing(monkeypatch, project, installed):
     monkeypatch.setattr(kirak_hook, "has_dev_mcp", lambda: installed)
@@ -257,6 +275,15 @@ def test_cursor_replies(project):
     assert reply["permission"] == "ask" and "drops every table" in reply["agent_message"]
     session = kirak_hook.handle("cursor", "session-start", project, {"session_id": "s"})
     assert "Kirak first" in session["additional_context"]
+
+
+def test_copilot_reads_context_at_the_top_level():
+    reply = kirak_hook.copilot_reply
+    assert reply("post-edit", None, "note") == {"additionalContext": "note"}
+    assert reply("post-edit", "error", "note") == {"decision": "block", "reason": "error", "additionalContext": "note"}
+    assert reply("post-edit", None, None) is None
+    assert reply("session-start", None, "note") == {"additionalContext": "note"}
+    assert reply("pre-bash", None, None, "ask", "why")["hookSpecificOutput"]["permissionDecision"] == "ask"
 
 
 def test_antigravity_guards_commands(project):
