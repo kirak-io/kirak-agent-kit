@@ -50,6 +50,7 @@ from common import (  # noqa: E402
 )
 
 AP_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
+AP_MCP_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json"
 ANTIGRAVITY_SCHEMA = "https://antigravity.google/schemas/v1/plugin.json"
 PLUGINS_DIR = "plugins"
 CLAUDE_DIR = ".claude-plugin"
@@ -60,6 +61,7 @@ MARKETPLACE = "marketplace.json"
 HOOK_SCRIPT = "kirak_hook.py"
 HOOK_FILES = (".py", ".sh", ".ps1")
 MCP_FILES = (".sh", ".ps1", ".cmd")
+MCP_COMMAND = "kirak-mcp"
 COPIED_DIRS = ("commands", "agents")
 RULE_SOURCE = "rules/kirak.md"
 ANTIGRAVITY_SUFFIX = "-antigravity"
@@ -96,7 +98,6 @@ ROOT_VARS = {
     "codex": "${PLUGIN_ROOT}",
     "copilot": "${PLUGIN_ROOT}",
     "cursor": "${CURSOR_PLUGIN_ROOT}",
-    "antigravity": "${PLUGIN_ROOT}",
 }
 # Files that sit under the package's rules/ and apply when Kirak files are in play.
 RULE_GLOBS = [
@@ -229,11 +230,20 @@ def cursor_hooks() -> dict:
                                     for event, _, name in HOOK_EVENTS["cursor"]}}
 
 
+def antigravity_hook_command(event: str) -> str:
+    """One line for sh (macOS, Linux) and cmd (Windows), which both know ||.
+
+    Antigravity runs it in the plugin folder and expands no plugin-root variable in it.
+    """
+    return (f"sh ./hooks/kirak-hook.sh antigravity {event} || "
+            f"powershell -NoProfile -ExecutionPolicy Bypass -File ./hooks/kirak-hook.ps1 antigravity {event}")
+
+
 def antigravity_hooks() -> dict:
     hooks: dict[str, list] = {}
     for event, matcher, name in HOOK_EVENTS["antigravity"]:
         hooks.setdefault(event, []).append({"matcher": matcher, "hooks": [
-            {"type": "command", "command": hook_command("antigravity", name), "timeout": 30}]})
+            {"type": "command", "command": antigravity_hook_command(name), "timeout": 30}]})
     return {"hooks": hooks}
 
 
@@ -256,18 +266,17 @@ def copy_mcp_scripts(root: Path, out: Path) -> bool:
         if path.is_file() and path.suffix in MCP_FILES:
             (out / "mcp").mkdir(parents=True, exist_ok=True)
             shutil.copyfile(path, out / "mcp" / path.name)
+    command = source / MCP_COMMAND
+    if command.is_file():
+        shutil.copyfile(command, out / "mcp" / MCP_COMMAND)
+        (out / "mcp" / MCP_COMMAND).chmod(0o755)
     return True
 
 
-def mcp_config(root_var: str) -> dict:
-    return {
-        "mcpServers": {
-            "kirak-dev": {
-                "command": "sh",
-                "args": [f"{root_var}/mcp/kirak-mcp.sh"],
-            }
-        }
-    }
+def portable_mcp_config() -> dict:
+    """Agent Plugins 1.0: the command is a plain name or a ./ path in the plugin, without variables."""
+    return {"$schema": AP_MCP_SCHEMA,
+            "mcpServers": {"kirak-dev": {"type": "stdio", "command": f"./mcp/{MCP_COMMAND}"}}}
 
 
 def claude_mcp_config() -> dict:
@@ -284,7 +293,7 @@ def build_mcp(root: Path, out: Path) -> bool:
     if not copy_mcp_scripts(root, out):
         return False
     write_json(out / ".mcp.json", claude_mcp_config())
-    write_json(out / "mcp.json", mcp_config(ROOT_VARS["codex"]))
+    write_json(out / "mcp.json", portable_mcp_config())
     return True
 
 
@@ -393,7 +402,7 @@ def build_antigravity(root: Path, dest_root: Path, plugin: dict, values: dict[st
     if copy_hook_scripts(root, out):
         write_json(out / "hooks.json", antigravity_hooks())
     if copy_mcp_scripts(root, out):
-        write_json(out / "mcp_config.json", mcp_config(ROOT_VARS["antigravity"]))
+        write_json(out / "mcp_config.json", {"mcpServers": {"kirak-dev": {"command": f"./mcp/{MCP_COMMAND}"}}})
 
 
 def build_marketplaces(dest_root: Path, kit: dict) -> None:

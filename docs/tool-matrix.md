@@ -65,7 +65,16 @@ Checked 2027-01-01, Copilot CLI 1.0.129, Windows 11 without Git Bash: hook
 handlers take `bash` and `powershell` commands; a `PreToolUse` hook that fails
 blocks the tool call, so the kit's never report a failure; `ask` stops
 `kirak deploy`; tools work outside a Kirak project. Session-start text can come
-too late for the first answer. VS Code is not checked with these hooks.
+too late for the first answer. VS Code 1.151.1: the same hooks ask before
+`kirak deploy`.
+
+`mcp.json` (Copilot CLI 1.0.129): `$schema` and `type` are required. `command` is
+a plain name or a `./` path in the plugin; on Windows `./mcp/kirak-mcp` starts
+`kirak-mcp.cmd`. The server runs in the plugin folder and finds the project in
+`COPILOT_SESSION_CWD`. `kirak_project_info` answers, also in VS Code 1.151.1.
+
+VS Code's "Install Plugin From Source" does not work with this repository: it
+looks for a `plugin.json` in the root. Adding the repository as a marketplace works.
 
 The rest is built from vendor docs:
 `com.github.copilot/hooks/hooks.json` (Claude Code's shape, `${PLUGIN_ROOT}`,
@@ -85,5 +94,6 @@ Checked 2026-12-20, Antigravity CLI (`agy`), Windows 11, workspace plugin at
 | Plugin discovery & layout | `.agents/plugins/kirak/` loaded cleanly (`plugin.json` without `$schema`, `displayName`, `suggestedPrompts`, `skills/`, `agents/`, `rules/AGENTS.md`, `hooks.json`, `mcp_config.json`) | verified |
 | Always-on rules (`rules/AGENTS.md`) | Loaded alongside project `AGENTS.md` and cited verbatim by the agent | verified |
 | Skill triggering | `kirak-model-design`, `kirak-access-control` (+ `references/access-patterns.md`), and `kirak-migrations` all loaded automatically and followed 1.0.13+ conventions (indexes, owner-only `create`, draft validate, `makemigrations` + `migrate`, `KIRAK.md` + `.kirak/spec.json`) | verified |
-| `PreToolUse` `run_command` guard | **Windows caveat**: `hooks.json` calls `sh "${PLUGIN_ROOT}/hooks/kirak-hook.sh"`, which does not fire when `sh` is not on `PATH` (even though `kirak-hook.ps1` is bundled). Agent still refused `kirak db reset` via rules/skills + `--force` | partial |
-| `mcp_config.json` (`kirak-dev` MCP) | **Windows caveat**: `mcp_config.json` calls `"command": "sh"` with `kirak-mcp.sh`, so `kirak-dev` did not load when `sh` is not on `PATH` (even though `kirak-mcp.ps1` is bundled) | verified (issue found) |
+| Hook command (2027-01-01, 1.6.7) | Runs in the plugin folder, with `cmd` on Windows and, per the docs, `sh` on macOS and Linux. `${PLUGIN_ROOT}` is not expanded in it. The project is the event's `cwd` | verified on Windows |
+| `PreToolUse` `run_command` guard (2027-01-01, 1.6.7) | The command is in `toolCall.args.CommandLine`. `ask` does not stop it, `force_ask` does. Print mode, Windows without Git Bash: `kirak deploy --help` is stopped, `kirak --version` runs. In an interactive session it asks first | verified on Windows |
+| `mcp_config.json` (2027-01-01, 1.6.7) | `./mcp/kirak-mcp` starts `kirak-mcp.cmd` on Windows, in the plugin folder. No variable names the project, so `kirak-dev` works only with the plugin inside the project | server start verified on Windows |

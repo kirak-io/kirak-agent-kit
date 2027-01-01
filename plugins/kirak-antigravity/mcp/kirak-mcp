@@ -1,0 +1,3 @@
+#!/bin/sh
+# The command in the plugin's MCP config. Windows picks kirak-mcp.cmd for the same name.
+exec sh "$(dirname "$0")/kirak-mcp.sh"

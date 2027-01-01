@@ -13,8 +13,9 @@ Plugins that teach AI coding tools -- Claude Code, Codex, Grok Build (formerly
 Cursor), GitHub Copilot and Google Antigravity -- to build
 [Kirak](https://kirak.io) backends the Kirak way.
 
-> Status: early release. Claude Code and Antigravity are checked hands-on; the
-> other tools are a preview, built from vendor docs (`docs/tool-matrix.md`).
+> Status: early release. Claude Code, GitHub Copilot and Antigravity are checked
+> hands-on; the other tools are a preview, built from vendor docs
+> (`docs/tool-matrix.md`).
 
 ## What it does
 
@@ -47,8 +48,9 @@ project's own `kirak`, so the answers always match the installed version.
 | Claude Code | `/plugin marketplace add kirak-io/kirak-agent-kit`, then `/plugin install kirak@kirak` | checked |
 | Codex | `codex plugin marketplace add kirak-io/kirak-agent-kit`, install `kirak`, trust its hooks in `/hooks` | built from vendor docs |
 | Grok Build (formerly Cursor) | add this repository as a plugin source in `/plugin` or `/extensions` (`.cursor-plugin/` and Claude Code format both supported; Marketplace listing pending) | built from vendor docs |
-| GitHub Copilot | VS Code "Chat: Install Plugin From Source" with this repository's URL, or the Copilot CLI marketplace | built from vendor docs |
-| Google Antigravity | copy `plugins/kirak-antigravity/` to `.agents/plugins/` or `~/.gemini/config/plugins/` | checked; on Windows the hooks and MCP server need `sh` on `PATH` |
+| GitHub Copilot in VS Code | in the plugins screen choose "Manage Marketplaces", add `kirak-io/kirak-agent-kit`, then "Browse" and install `kirak` | checked |
+| GitHub Copilot CLI | `copilot plugin marketplace add kirak-io/kirak-agent-kit`, then `copilot plugin install kirak@kirak` | checked |
+| Google Antigravity | copy `plugins/kirak-antigravity/` to `.agents/plugins/kirak/` in your project, or to `~/.gemini/config/plugins/kirak/` for all projects (the dev MCP server needs the copy in the project) | checked |
 
 In Claude Code, `/config` has one option: run read-only `kirak` commands
 without a permission prompt (off by default).

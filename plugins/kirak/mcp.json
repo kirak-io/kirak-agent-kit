@@ -1,10 +1,9 @@
 {
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
   "mcpServers": {
     "kirak-dev": {
-      "command": "sh",
-      "args": [
-        "${PLUGIN_ROOT}/mcp/kirak-mcp.sh"
-      ]
+      "type": "stdio",
+      "command": "./mcp/kirak-mcp"
     }
   }
 }

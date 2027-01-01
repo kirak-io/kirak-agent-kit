@@ -238,8 +238,11 @@ def test_cursor_replies(project):
 
 
 def test_antigravity_guards_commands_only(project):
-    reply = kirak_hook.handle("antigravity", "pre-bash", project, {"toolInput": {"CommandLine": "kirak db reset"}})
-    assert reply == {"decision": "ask", "reason": reply["reason"]}
+    event = {"toolCall": {"name": "run_command", "args": {"CommandLine": "kirak db reset"}}}
+    reply = kirak_hook.handle("antigravity", "pre-bash", project, event)
+    assert reply == {"decision": "force_ask", "reason": reply["reason"]}
+    event["toolCall"]["args"]["CommandLine"] = "kirak info"
+    assert kirak_hook.handle("antigravity", "pre-bash", project, event) is None
     assert kirak_hook.handle("antigravity", "session-start", project, {}) is None
 
 

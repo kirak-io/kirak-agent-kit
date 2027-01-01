@@ -14,6 +14,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   tool call. Its hooks use PowerShell there, and a hook that cannot start never
   blocks a call.
 - Claude Code: the guard also covers commands run with the PowerShell tool.
+- GitHub Copilot: the `kirak-dev` MCP server starts. Its config was rejected, and
+  the server did not find the project.
+- Google Antigravity: the guard asks before a destructive command or a deploy. It
+  never answered before. It also works when the plugin is installed for all projects.
+- Google Antigravity on Windows without Git Bash: the guard and the `kirak-dev`
+  MCP server start.
+- README: the install steps for GitHub Copilot in VS Code.
 - The PowerShell hook launcher passes the event through unchanged; on a UTF-8
   console it used to turn every hook off. The hook script reads UTF-8 on every
   system.

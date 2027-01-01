@@ -120,8 +120,11 @@ def test_all_tool_outputs(kit):
     root_manifest = load(pkg / "plugin.json")
     assert root_manifest["extensions"]["com.openai"]["hooks"] == "./codex-hooks.json"
     assert load(pkg / ".mcp.json")["mcpServers"]["kirak-dev"]["args"][-1] == "${CLAUDE_PLUGIN_ROOT}\\mcp\\kirak-mcp"
-    assert load(pkg / "mcp.json")["mcpServers"]["kirak-dev"]["args"] == ["${PLUGIN_ROOT}/mcp/kirak-mcp.sh"]
-    assert load(kit / "plugins" / "kirak-antigravity" / "mcp_config.json")["mcpServers"]["kirak-dev"]["args"] == ["${PLUGIN_ROOT}/mcp/kirak-mcp.sh"]
+    portable = load(pkg / "mcp.json")
+    assert portable["$schema"] == "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json"
+    assert portable["mcpServers"]["kirak-dev"] == {"type": "stdio", "command": "./mcp/kirak-mcp"}
+    assert load(kit / "plugins" / "kirak-antigravity" / "mcp_config.json") == {
+        "mcpServers": {"kirak-dev": {"command": "./mcp/kirak-mcp"}}}
     codex = load(pkg / "codex-hooks.json")["hooks"]
     assert "commandWindows" in codex["PostToolUse"][0]["hooks"][0]
     cursor = load(pkg / ".cursor-plugin" / "plugin.json")

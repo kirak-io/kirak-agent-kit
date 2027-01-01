@@ -5,7 +5,8 @@
 # Finds the project's own Python (so the MCP server matches the installed
 # Kirak) and runs `kirak dev mcp --read-only --features facts,debug`.
 
-dir="${CLAUDE_PROJECT_DIR:-${PWD}}"
+# Copilot starts the server in the plugin folder and names the project in COPILOT_SESSION_CWD.
+dir="${CLAUDE_PROJECT_DIR:-${COPILOT_SESSION_CWD:-${PWD}}}"
 root=""
 while [ -n "$dir" ]; do
     if [ -f "$dir/kirak.json" ]; then
@@ -23,6 +24,8 @@ if [ -z "$root" ]; then
     exit 1
 fi
 
+# The server answers for its working directory.
+cd "$root" || exit 1
 for py in "$root/.venv/Scripts/python.exe" "$root/.venv/bin/python" "$root/venv/Scripts/python.exe" "$root/venv/bin/python"; do
     if [ -f "$py" ]; then
         exec "$py" -m kirak dev mcp --read-only --features facts,debug

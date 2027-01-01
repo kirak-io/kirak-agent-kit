@@ -5,6 +5,8 @@
 
 $dir = $env:CLAUDE_PROJECT_DIR
 if (-not $dir) { $dir = $env:CURSOR_PROJECT_DIR }
+# Copilot starts the server in the plugin folder and names the project here.
+if (-not $dir) { $dir = $env:COPILOT_SESSION_CWD }
 if (-not $dir) { $dir = (Get-Location).Path }
 
 $root = $null
@@ -19,6 +21,8 @@ if (-not $root) {
     exit 1
 }
 
+# The server answers for its working directory.
+Set-Location -LiteralPath $root
 foreach ($rel in @(".venv\Scripts\python.exe", ".venv\bin\python", "venv\Scripts\python.exe", "venv\bin\python")) {
     $py = Join-Path $root $rel
     if (Test-Path -LiteralPath $py) {
