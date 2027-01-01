@@ -1,5 +1,5 @@
 """
-kirak_hook.py TOOL EVENT PROJECT_ROOT  -- the kit's hook logic (plan 3.3).
+kirak_hook.py TOOL EVENT PROJECT_ROOT  -- the kit's hook logic.
 
 Run by kirak-hook.sh with the project's own Python, so `python -m kirak` is the
 project's Kirak. Reads the coding tool's event JSON on stdin, decides, and
@@ -206,7 +206,7 @@ def session_context(root: Path) -> str:
 
 # ----- H4 / H5: before a shell command --------------------------------------------------
 
-# Parentheses and braces too: PowerShell runs (...) inside an argument.
+# Parentheses and braces too: PowerShell can run code inside them, even in an argument.
 SHELL_META_RE = re.compile(r"[;&|<>`(){}\n\r]")
 READ_ONLY_FLAGS = {
     "--json", "--strict", "--code", "--dry-run", "--check", "--file", "--override", "--extras",

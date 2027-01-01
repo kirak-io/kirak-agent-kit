@@ -1,7 +1,7 @@
 #!/bin/sh
 # kirak-hook.sh TOOL EVENT
 #
-# Started by the coding tool for every hook event (plan 3.3). Exits at once,
+# Started by the coding tool for every hook event. Exits at once,
 # silently, outside a Kirak project or before the project has an environment.
 # Otherwise runs kirak_hook.py with the project's own Python, so the hook always
 # uses the Kirak version the project runs on. stdin (the tool's event JSON)
