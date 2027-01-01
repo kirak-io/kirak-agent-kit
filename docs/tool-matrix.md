@@ -73,8 +73,17 @@ a plain name or a `./` path in the plugin; on Windows `./mcp/kirak-mcp` starts
 `kirak-mcp.cmd`. The server runs in the plugin folder and finds the project in
 `COPILOT_SESSION_CWD`. `kirak_project_info` answers, also in VS Code 1.151.1.
 
+Context for the model (Copilot CLI 1.0.129): `SessionStart` and `PostToolUse` need
+`additionalContext` at the top level of the reply. Inside `hookSpecificOutput`, where
+Claude Code reads it, it does not reach the model. `decision` and `permissionDecision`
+work as in Claude Code. Not checked in VS Code yet.
+
 `PostToolUse` (Copilot CLI 1.0.129) also comes for reads: `tool_name` is `Edit` or
 `Read`, and an edit's `tool_input` is the patch text. The hook script skips reads.
+
+Agents (Copilot CLI 1.0.129): `agents/NAME.md` and `agents/NAME.agent.md` are not
+loaded, `com.github.copilot/agents/NAME.agent.md` is, as `kirak:NAME`. Claude Code's
+tool names work there.
 
 VS Code's "Install Plugin From Source" does not work with this repository: it
 looks for a `plugin.json` in the root. Adding the repository as a marketplace works.
@@ -100,4 +109,6 @@ Checked 2026-12-20, Antigravity CLI (`agy`), Windows 11, workspace plugin at
 | Hook command (2027-01-01, 1.6.7) | Runs in the plugin folder, with `cmd` on Windows and, per the docs, `sh` on macOS and Linux. `${PLUGIN_ROOT}` is not expanded in it. The project is the event's `cwd` | verified on Windows |
 | `PreToolUse` `run_command` guard (2027-01-01, 1.6.7) | The command is in `toolCall.args.CommandLine`. `ask` does not stop it, `force_ask` does. Print mode, Windows without Git Bash: `kirak deploy --help` is stopped, `kirak --version` runs. In an interactive session it asks first | verified on Windows |
 | `SessionStart` and `PostToolUse` (2027-01-01, 1.6.7) | `SessionStart` takes no matcher group and answers with `injectSteps`; `PostToolUse` answers with `overwriteResult`, which replaces the tool's result. Edits arrive as `write_file` and `edit_file`, with `toolCall.args.Path`. The project notes and the check after an edit reach the model | verified on Windows |
+| Agents (2027-01-01, 1.6.7) | `tools` in the frontmatter must be a list with Antigravity's own names, or the agent is skipped. There is no search or list tool; the shell does that. `kirak-reviewer` starts as a subagent and reports back | verified on Windows |
+| `hooks.json` layout (2027-01-01, 1.6.7) | The hooks are named at the top level (`{"kirak": {"PreToolUse": [...]}}`). The Claude Code layout with `"hooks"` also loads, but the validator advises against it | verified on Windows |
 | `mcp_config.json` (2027-01-01, 1.6.7) | `./mcp/kirak-mcp` starts `kirak-mcp.cmd` on Windows, in the plugin folder. No variable names the project, so `kirak-dev` works only with the plugin inside the project | server start verified on Windows |

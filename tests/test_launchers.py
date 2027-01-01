@@ -102,7 +102,7 @@ def test_copilot_hook_in_powershell(project, tmp_path):
 
 
 def antigravity_hook(event: dict, name: str = "PreToolUse", **env: str) -> subprocess.CompletedProcess:
-    entry = load(ANTIGRAVITY / "hooks.json")["hooks"][name][0]
+    entry = load(ANTIGRAVITY / "hooks.json")["kirak"][name][0]
     line = entry.get("hooks", [entry])[0]["command"]
     command = f'cmd /d /s /c "{line}"' if os.name == "nt" else ["sh", "-c", line]
     return run(command, ANTIGRAVITY, event, **env)

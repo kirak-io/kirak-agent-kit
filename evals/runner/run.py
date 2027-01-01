@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -38,6 +39,7 @@ RESULTS = KIT_ROOT / "evals" / "results"
 # Workspaces live outside every repository, so no parent CLAUDE.md or AGENTS.md
 # (such as this kit's own) leaks into either arm.
 WORK_ROOT = Path(os.environ.get("KIRAK_EVAL_WORKDIR", Path.home() / ".kirak-evals"))
+APPROVE = Path(__file__).resolve().parent / "approve.py"
 PLUGIN_DIR = KIT_ROOT / "plugins" / "kirak"
 ARMS = ("without", "with", "docs-index")
 LIMIT_MARKERS = ("hit your session limit", "usage limit", "rate limit", "Failed to authenticate")
@@ -84,11 +86,32 @@ def select(ids: list[str], tags: list[str]) -> list[dict]:
     return [s for s in scenarios if not s.get("manual")]
 
 
+def claude_program() -> str:
+    """The Claude Code program itself.
+
+    npm on Windows installs claude.cmd, which cuts a prompt at its first line break.
+    """
+    found = shutil.which("claude")
+    if found is None:
+        raise SystemExit("Claude Code is not on PATH.")
+    if Path(found).suffix.lower() not in (".cmd", ".bat"):
+        return found
+    program = Path(found).parent / "node_modules" / "@anthropic-ai" / "claude-code" / "bin" / "claude.exe"
+    if not program.is_file():
+        raise SystemExit(f"{found} is a script, and there is no {program}. Put the folder of claude.exe on PATH.")
+    return str(program)
+
+
+def approval_settings() -> str:
+    hook = {"type": "command", "command": sys.executable, "args": ["-I", str(APPROVE), str(WORK_ROOT)]}
+    return json.dumps({"hooks": {"PreToolUse": [{"matcher": "PowerShell", "hooks": [hook]}]}})
+
+
 def claude_command(scenario: dict, arm: str, model: str | None) -> list[str]:
-    cmd = ["claude", "-p", scenario["prompt"], "--output-format", "stream-json", "--verbose",
+    cmd = [claude_program(), "-p", scenario["prompt"], "--output-format", "stream-json", "--verbose",
            "--max-turns", str(scenario.get("max_turns", 60)),
            "--setting-sources", "project,local", "--strict-mcp-config", "--no-session-persistence",
-           "--allowedTools", *ALLOWED_TOOLS]
+           "--settings", approval_settings(), "--allowedTools", *ALLOWED_TOOLS]
     if arm == "with":
         cmd += ["--plugin-dir", str(PLUGIN_DIR)]
     if model:

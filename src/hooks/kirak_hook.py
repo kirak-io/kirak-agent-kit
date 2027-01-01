@@ -19,6 +19,8 @@ Python 3.9+, standard library only.
 from __future__ import annotations
 
 import hashlib
+import importlib
+import importlib.util
 import json
 import os
 import re
@@ -191,15 +193,38 @@ def after_edit(root: Path, rel_paths: List[str]) -> Tuple[Optional[str], Optiona
 # ----- H3: session start ---------------------------------------------------------------
 
 
+def has_dev_mcp() -> bool:
+    """Whether version 2 of the mcp package is installed, without the slow import."""
+    spec = importlib.util.find_spec("mcp")
+    folders = (spec.submodule_search_locations if spec else None) or []
+    return any((Path(folder) / "server" / "mcpserver").is_dir() for folder in folders)
+
+
+def version_and_stale_schemas(root: Path) -> Tuple[Optional[str], List[str]]:
+    """Ask the installed Kirak directly: starting its CLI takes over a second, and a coding
+    tool may send the first message before a slow hook has answered."""
+    try:
+        version = importlib.import_module("kirak").__version__
+        stale = importlib.import_module("kirak.schemas").stale_exports(root, version)
+        return version, [path.relative_to(root).as_posix() for path in stale]
+    except Exception:  # not installed, or a version without this function
+        info = kirak(root, ["info"], INFO_TIMEOUT_S) or {}
+        schemas = (info.get("data") or {}).get("schemas") or {}
+        return info.get("kirak_version"), schemas.get("stale") or []
+
+
 def session_context(root: Path) -> str:
-    info = kirak(root, ["info"], INFO_TIMEOUT_S) or {}
-    data = info.get("data") or {}
-    parts = [f"This is a Kirak project (Kirak {info.get('kirak_version', 'unknown')}, root {root.name}/). Read AGENTS.md and KIRAK.md."]
-    stale = (data.get("schemas") or {}).get("stale") or []
+    version, stale = version_and_stale_schemas(root)
+    parts = [f"This is a Kirak project (Kirak {version or 'unknown'}, root {root.name}/). Read AGENTS.md and KIRAK.md."]
     if stale:
         parts.append(f"The schemas in .kirak/ are from another Kirak version ({', '.join(stale)}): run `kirak schema`.")
-    if not info:
+    if version is None:
         parts.append("`kirak info --json` did not answer; check the project's environment.")
+    # The coding tool only reports a closed connection, not the reason.
+    if not has_dev_mcp():
+        parts.append("The optional kirak-dev MCP server cannot start: the project's environment lacks "
+                     '"kirak[dev-mcp]". Use the kirak CLI with --json instead; if the developer asks '
+                     "about the server, tell them to install that extra.")
     parts.append(GUARDRAILS)
     return cap("\n".join(parts))
 
@@ -324,7 +349,6 @@ def before_command(root: Path, command: str) -> Tuple[Optional[str], str]:
 # docs/tool-matrix.md ("verified" for Claude Code; the others from vendor docs
 # until their hands-on check).
 
-CLAUDE_STYLE = {"claude", "codex", "copilot"}  # same hook I/O schema
 PATCH_FILE_RE = re.compile(r"^\*\*\* (?:Add|Update|Delete) File: (.+)$", re.M)
 EDIT_TOOL_RE = re.compile(r"edit|write|create|patch|replace|insert", re.I)
 
@@ -388,6 +412,17 @@ def claude_reply(name: str, block: Optional[str], context: Optional[str], decisi
     return None
 
 
+def copilot_reply(name: str, block: Optional[str], context: Optional[str], decision: Optional[str] = None,
+                  reason: str = "") -> Optional[dict]:
+    """Claude Code's decisions, but Copilot reads the context only at the top level."""
+    if name == "pre-bash":
+        return claude_reply(name, block, context, decision, reason)
+    reply: Dict = {"decision": "block", "reason": block} if block else {}
+    if context:
+        reply["additionalContext"] = context
+    return reply or None
+
+
 def cursor_reply(name: str, block: Optional[str], context: Optional[str], decision: Optional[str] = None,
                  reason: str = "") -> Optional[dict]:
     """Cursor: postToolUse and sessionStart take additional_context; beforeShellExecution a permission."""
@@ -413,7 +448,7 @@ def antigravity_reply(name: str, block: Optional[str], context: Optional[str], d
     return None
 
 
-REPLIES = {"claude": claude_reply, "codex": claude_reply, "copilot": claude_reply,
+REPLIES = {"claude": claude_reply, "codex": claude_reply, "copilot": copilot_reply,
            "cursor": cursor_reply, "antigravity": antigravity_reply}
 
 

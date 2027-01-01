@@ -16,6 +16,11 @@ skills. Steps:
    (`user_id = {user_id}`) on `create` as well as on every read, update and
    delete -- on `create` it makes Kirak fill in the owner so clients cannot
    create rows for someone else; `destroy` for admins only.
+3. Check the draft before writing it: `kirak validate --override
+   model:<name>=<draft file> --json`.
+4. Write `models/<name>.json`, then `kirak validate --strict --json`.
+5. Show the migration preview (`kirak db makemigrations --dry-run --json`) and,
+   once the developer agrees, generate and apply it on the local database.
 
 ## Kirak first (always)
 
@@ -60,8 +65,3 @@ skills. Steps:
    `kirak validate --strict --code --json`.
 8. **Never change the installed Kirak package** (no edits, patches or
    monkeypatching). If Kirak itself lacks something, tell the developer.
-3. Check the draft before writing it: `kirak validate --override
-   model:<name>=<draft file> --json`.
-4. Write `models/<name>.json`, then `kirak validate --strict --json`.
-5. Show the migration preview (`kirak db makemigrations --dry-run --json`) and,
-   once the developer agrees, generate and apply it on the local database.

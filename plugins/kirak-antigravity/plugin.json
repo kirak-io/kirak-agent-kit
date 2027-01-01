@@ -13,5 +13,6 @@
     "Design a new Kirak model with owner-only access rules and indexes",
     "Check this Kirak project's validation, migrations, and environment setup",
     "Review my Kirak models, hooks, and custom routes against the checklist"
-  ]
+  ],
+  "logo": "assets/logo.svg"
 }

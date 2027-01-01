@@ -22,7 +22,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from run import LIMIT_MARKERS, PLUGIN_DIR, RESULTS, WORK_ROOT, summarize_stream  # noqa: E402
+from run import LIMIT_MARKERS, PLUGIN_DIR, RESULTS, WORK_ROOT, claude_program, summarize_stream  # noqa: E402
 
 KIT_ROOT = Path(__file__).resolve().parents[2]
 CASES = KIT_ROOT / "evals" / "triggers" / "triggers.toml"
@@ -41,7 +41,7 @@ def scratch_project(root: Path) -> Path:
 
 
 def run_case(prompt: str, project: Path, transcript: Path) -> dict:
-    cmd = ["claude", "-p", prompt, "--output-format", "stream-json", "--verbose", "--max-turns", MAX_TURNS,
+    cmd = [claude_program(), "-p", prompt, "--output-format", "stream-json", "--verbose", "--max-turns", MAX_TURNS,
            "--setting-sources", "project,local", "--strict-mcp-config", "--no-session-persistence",
            "--plugin-dir", str(PLUGIN_DIR), "--allowedTools", *TOOLS]
     with open(transcript, "w", encoding="utf-8") as f:

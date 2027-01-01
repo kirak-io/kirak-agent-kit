@@ -11,7 +11,7 @@ from pathlib import Path
 
 KIT_ROOT = Path(__file__).resolve().parents[2]
 WHEELS = KIT_ROOT / "evals" / ".cache" / "wheels"
-PACKAGES = ["kirak[postgres,notifications-ses]", "python-dotenv", "pytest", "httpx"]
+PACKAGES = ["kirak[postgres,notifications-ses,ai,ai-openai,ai-anthropic,mcp]", "python-dotenv", "pytest", "httpx"]
 
 # The eval database: `docker run -d --name kirak-eval-pg -e POSTGRES_PASSWORD=kirakeval
 # -p 55432:5432 postgres:16` (see evals/README.md).
