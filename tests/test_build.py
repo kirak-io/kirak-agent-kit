@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -109,6 +110,40 @@ def test_committed_output_is_current():
     assert build.stale_files(REPO) == [], "run: python tools/build.py"
 
 
+def test_antigravity_agent_gets_its_own_tool_names(kit):
+    agent = "---\nname: reviewer\ntools: Read, Glob, Grep, Bash\n---\n\ntools: Read stays in the text.\n"
+    write(kit / "src" / "agents" / "reviewer.md", agent)
+    build.build(kit, kit)
+    plugins = kit / "plugins"
+    assert (plugins / "kirak" / "agents" / "reviewer.md").read_text(encoding="utf-8") == agent
+    assert (plugins / "kirak-antigravity" / "agents" / "reviewer.md").read_text(encoding="utf-8") == agent.replace(
+        "tools: Read, Glob, Grep, Bash", "tools: [read_file, run_command]")
+
+
+def test_antigravity_agent_with_an_unknown_tool_fails(kit):
+    write(kit / "src" / "agents" / "reviewer.md", "---\nname: reviewer\ntools: Read, Teleport\n---\n")
+    with pytest.raises(build.BuildError, match="Teleport"):
+        build.build(kit, kit)
+
+
+def test_icons_are_optional_and_copied(kit):
+    build.build(kit, kit)
+    ag = kit / "plugins" / "kirak-antigravity"
+    assert "logo" not in load(ag / "plugin.json")
+    write(kit / "src" / "vendor" / "claude" / "icon.png", "png")
+    write(kit / "src" / "vendor" / "antigravity" / "logo.svg", "<svg/>")
+    build.build(kit, kit)
+    assert (kit / "plugins" / "kirak" / ".claude-plugin" / "icon.png").read_bytes() == b"png"
+    logo = load(ag / "plugin.json")["logo"]
+    assert (ag / logo).read_bytes() == b"<svg/>"
+
+
+def test_shared_snippets_do_not_interrupt_command_steps():
+    """A snippet brings its own heading and numbers."""
+    for path in (REPO / "src" / "commands").glob("*.md"):
+        after = path.read_text(encoding="utf-8").partition("<!-- kirak:include")[2]
+        assert not re.search(r"^\d+\. ", after, re.M), path
+
 def test_all_tool_outputs(kit):
     write(kit / "src" / "hooks" / "kirak_hook.py", "print('hook')\n")
     write(kit / "src" / "hooks" / "kirak-hook.sh", "exit 0\n")
@@ -141,7 +176,7 @@ def test_all_tool_outputs(kit):
     assert "$schema" not in ag_manifest
     assert (ag / "rules" / "AGENTS.md").is_file()
     assert (ag / "skills" / "kirak-example" / "SKILL.md").is_file()
-    ag_hooks = load(ag / "hooks.json")["hooks"]
+    ag_hooks = load(ag / "hooks.json")["kirak"]
     assert set(ag_hooks) == {"PostToolUse", "SessionStart", "PreToolUse"}
     assert "matcher" not in ag_hooks["SessionStart"][0]  # Antigravity would skip the whole file
     for rel in build.MARKETPLACE_FILES.values():

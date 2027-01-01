@@ -8,7 +8,7 @@ Output (committed; marketplaces install from git):
 
     plugins/kirak/                          universal package
       plugin.json                           Agent Plugins 1.0 core + extensions.com.openai (Codex)
-      .claude-plugin/plugin.json            Claude Code manifest
+      .claude-plugin/                       Claude Code manifest and icon
       .cursor-plugin/plugin.json            Cursor manifest
       skills/<name>/                        skills with shared snippets inserted
       commands/  agents/                    commands and the reviewer subagent
@@ -31,6 +31,7 @@ from __future__ import annotations
 import argparse
 import filecmp
 import json
+import re
 import shutil
 import sys
 import tempfile
@@ -65,6 +66,11 @@ MCP_COMMAND = "kirak-mcp"
 COPIED_DIRS = ("commands", "agents")
 RULE_SOURCE = "rules/kirak.md"
 ANTIGRAVITY_SUFFIX = "-antigravity"
+# Claude Code tool name -> Antigravity's. It has no search or list tool, so the shell does that.
+ANTIGRAVITY_TOOLS = {"Read": "read_file", "Glob": "run_command", "Grep": "run_command", "Bash": "run_command"}
+AGENT_TOOLS_RE = re.compile(r"\A(---\n(?:(?!---\n).*\n)*?tools: )(.+)$", re.M)
+ICON = "icon.png"
+LOGO = "logo.svg"
 ANTIGRAVITY_TIMEOUT_S = 60  # its default of 30 is too short for validate plus the migration preview
 
 # Paths of the generated marketplace files, relative to the repository root.
@@ -242,13 +248,14 @@ def antigravity_hook_command(event: str) -> str:
             f"powershell -NoProfile -ExecutionPolicy Bypass -File ./hooks/kirak-hook.ps1 antigravity {event}")
 
 
-def antigravity_hooks() -> dict:
+def antigravity_hooks(plugin_name: str) -> dict:
+    """Antigravity names each group of hooks at the top level."""
     hooks: dict[str, list] = {}
     for event, matcher, name in HOOK_EVENTS["antigravity"]:
         entry = {"type": "command", "command": antigravity_hook_command(name), "timeout": ANTIGRAVITY_TIMEOUT_S}
         # SessionStart takes no matcher group; one wrong entry makes Antigravity skip the whole file.
         hooks.setdefault(event, []).append(entry if matcher is None else {"matcher": matcher, "hooks": [entry]})
-    return {"hooks": hooks}
+    return {plugin_name: hooks}
 
 
 def copy_hook_scripts(root: Path, out: Path) -> bool:
@@ -366,6 +373,7 @@ def build_manifests(root: Path, out: Path, plugin: dict, has_hooks: bool, has_mc
         root_manifest["extensions"] = extensions
     write_json(out / MANIFEST, root_manifest)
     write_json(out / CLAUDE_DIR / MANIFEST, {**fields, **vendor_json(root, "claude", MANIFEST)})
+    copy_vendor_file(root, "claude", ICON, out / CLAUDE_DIR / ICON)
     cursor = {**fields, "skills": "./skills/", "commands": "./commands/", "agents": "./agents/"}
     if (out / "rules").is_dir():
         cursor["rules"] = "./rules/"
@@ -376,13 +384,35 @@ def build_manifests(root: Path, out: Path, plugin: dict, has_hooks: bool, has_mc
     write_json(out / CURSOR_DIR / MANIFEST, {**cursor, **vendor_json(root, "cursor", MANIFEST)})
 
 
+def antigravity_agent(text: str, where: str) -> str:
+    """Antigravity takes the tools as a list, under its own names."""
+    def rename(match: re.Match) -> str:
+        names = [name.strip() for name in match.group(2).split(",")]
+        unknown = [name for name in names if name not in ANTIGRAVITY_TOOLS]
+        if unknown:
+            raise BuildError(f"{where}: no Antigravity name for the tool {', '.join(unknown)}")
+        renamed = dict.fromkeys(ANTIGRAVITY_TOOLS[name] for name in names)
+        return f"{match.group(1)}[{', '.join(renamed)}]"
+
+    return AGENT_TOOLS_RE.sub(rename, text)
+
+
+def copy_vendor_file(root: Path, tool: str, name: str, target: Path) -> bool:
+    source = root / SRC / "vendor" / tool / name
+    if not source.is_file():
+        return False
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source, target)
+    return True
+
+
 def build_antigravity(root: Path, dest_root: Path, plugin: dict, values: dict[str, str]) -> None:
     """Antigravity has its own plugin format (no Agent Plugins 1.0 support found)."""
     out = dest_root / PLUGINS_DIR / f"{plugin['name']}{ANTIGRAVITY_SUFFIX}"
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
-    write_json(out / MANIFEST, {
+    manifest = {
         "name": plugin["name"],
         "displayName": "Kirak",
         "description": plugin["description"],
@@ -395,16 +425,21 @@ def build_antigravity(root: Path, dest_root: Path, plugin: dict, values: dict[st
             "Check this Kirak project's validation, migrations, and environment setup",
             "Review my Kirak models, hooks, and custom routes against the checklist",
         ],
-    })
+    }
+    if copy_vendor_file(root, "antigravity", LOGO, out / "assets" / LOGO):
+        manifest["logo"] = f"assets/{LOGO}"
+    write_json(out / MANIFEST, manifest)
     build_skills(root, out, values)
     agents_src = root / SRC / "agents"
     if agents_src.is_dir():
         render_tree(agents_src, out / "agents", shared_snippets(root), values, "agents")
+        for path in sorted((out / "agents").glob("*.md")):
+            write_text(path, antigravity_agent(read_text(path), f"agents/{path.name}"))
     body = rule_body(root, values)
     if body is not None:
         write_text(out / "rules" / "AGENTS.md", body)
     if copy_hook_scripts(root, out):
-        write_json(out / "hooks.json", antigravity_hooks())
+        write_json(out / "hooks.json", antigravity_hooks(plugin["name"]))
     if copy_mcp_scripts(root, out):
         write_json(out / "mcp_config.json", {"mcpServers": {"kirak-dev": {"command": f"./mcp/{MCP_COMMAND}"}}})
 

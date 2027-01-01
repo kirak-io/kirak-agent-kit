@@ -1,5 +1,5 @@
 {
-  "hooks": {
+  "kirak": {
     "PostToolUse": [
       {
         "matcher": "write_file|edit_file",
