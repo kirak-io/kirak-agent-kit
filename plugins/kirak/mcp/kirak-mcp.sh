@@ -6,7 +6,9 @@
 # Kirak) and runs `kirak dev mcp --read-only --features facts,debug`.
 
 # Copilot starts the server in the plugin folder and names the project in COPILOT_SESSION_CWD.
-dir="${CLAUDE_PROJECT_DIR:-${COPILOT_SESSION_CWD:-${PWD}}}"
+# Grok Build starts it in the home folder and lists the open folders, separated by commas.
+dir="${CLAUDE_PROJECT_DIR:-${COPILOT_SESSION_CWD:-${WORKSPACE_FOLDER_PATHS%%,*}}}"
+dir="${dir:-${PWD}}"
 root=""
 while [ -n "$dir" ]; do
     if [ -f "$dir/kirak.json" ]; then

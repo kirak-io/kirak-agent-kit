@@ -12,6 +12,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   read-only `kirak` commands without a prompt in Claude Code. On Windows without Git
   Bash, a permission rule does not match `.venv\Scripts\kirak.exe`.
 - Evals: runs with the plugin include its `kirak-dev` MCP server.
+- Evals on Windows: the project's `kirak` is also approved by its full path, and a run in
+  which Windows blocked a program does not count.
+- Evals: a server the agent leaves running no longer holds the run until its time limit.
+- Grok Build has its own package, `plugins/kirak-cursor/`. Copy that folder instead of
+  `plugins/kirak/`.
+
+### Fixed
+- `kirak-custom-logic`: a custom route that takes over a generated endpoint keeps its
+  request body and response. Agents changed the body, which breaks existing clients.
+- Grok Build: commands, the reviewer agent, rules and hooks are listed. It loaded only the
+  skills and the MCP server.
+- Grok Build on Windows without Git Bash: the hook commands and the `kirak-dev` MCP server
+  no longer need `sh`. The server finds the open project in the editor window; for the
+  Agents window the README has a project setting.
+- Grok Build: `user-hooks.json` in the package, for accounts where it does not run a
+  plugin's hooks.
+- Codex and Grok Build: the guard stops a destructive command or a deploy. It answered
+  "ask", which both tools ignore, so the command ran.
+- Codex: the README says how to start the `kirak-dev` MCP server for a project.
 
 ### Added
 - Evals: five harder scenarios (tag `hard`) that start from an existing app, and a check

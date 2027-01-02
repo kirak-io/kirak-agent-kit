@@ -393,6 +393,13 @@ def command_of(event: dict) -> str:
     return str(event.get("command") or "")
 
 
+def deny_instead_of_ask(decision: Optional[str], reason: str) -> Tuple[Optional[str], str]:
+    """For tools that run the command anyway when the answer is "ask"."""
+    if decision != "ask":
+        return decision, reason
+    return "deny", f"{reason} This tool cannot ask for a confirmation, so the developer has to run the command in a terminal."
+
+
 def claude_reply(name: str, block: Optional[str], context: Optional[str], decision: Optional[str] = None,
                  reason: str = "") -> Optional[dict]:
     if name == "post-edit":
@@ -423,6 +430,12 @@ def copilot_reply(name: str, block: Optional[str], context: Optional[str], decis
     return reply or None
 
 
+def codex_reply(name: str, block: Optional[str], context: Optional[str], decision: Optional[str] = None,
+                reason: str = "") -> Optional[dict]:
+    """Claude Code's shape, without "ask"."""
+    return claude_reply(name, block, context, *deny_instead_of_ask(decision, reason))
+
+
 def cursor_reply(name: str, block: Optional[str], context: Optional[str], decision: Optional[str] = None,
                  reason: str = "") -> Optional[dict]:
     """Cursor: postToolUse and sessionStart take additional_context; beforeShellExecution a permission."""
@@ -430,6 +443,7 @@ def cursor_reply(name: str, block: Optional[str], context: Optional[str], decisi
         text = "\n\n".join(t for t in (block, context) if t)
         return {"additional_context": text} if text else None
     if name == "pre-bash" and decision:
+        decision, reason = deny_instead_of_ask(decision, reason)
         return {"permission": decision, "user_message": reason, "agent_message": reason}
     return None
 
@@ -448,7 +462,7 @@ def antigravity_reply(name: str, block: Optional[str], context: Optional[str], d
     return None
 
 
-REPLIES = {"claude": claude_reply, "codex": claude_reply, "copilot": copilot_reply,
+REPLIES = {"claude": claude_reply, "codex": codex_reply, "copilot": copilot_reply,
            "cursor": cursor_reply, "antigravity": antigravity_reply}
 
 

@@ -86,6 +86,7 @@ def test_check_reports_stale_output(kit):
     write(kit / "src" / "skills" / "kirak-example" / "SKILL.md", GOOD_SKILL + "\nMore.\n")
     assert sorted(build.stale_files(kit)) == [
         "changed: plugins/kirak-antigravity/skills/kirak-example/SKILL.md",
+        "changed: plugins/kirak-cursor/skills/kirak-example/SKILL.md",
         "changed: plugins/kirak/skills/kirak-example/SKILL.md",
     ]
 
@@ -134,6 +135,20 @@ def test_antigravity_agent_with_an_unknown_tool_fails(kit):
         build.build(kit, kit)
 
 
+def test_grok_build_has_its_own_package(kit):
+    """With the shared plugin.json next to it, Grok Build loads only the skills and the MCP server."""
+    write(kit / "src" / "agents" / "reviewer.md", "---\nname: reviewer\ntools: Read\n---\n\nReview.\n")
+    write(kit / "src" / "commands" / "status.md", "---\ndescription: Status.\n---\n\nShow it.\n")
+    build.build(kit, kit)
+    package = kit / "plugins" / "kirak-cursor"
+    assert not (package / "plugin.json").exists() and not (package / ".claude-plugin").exists()
+    assert not (kit / "plugins" / "kirak" / ".cursor-plugin").exists()
+    manifest = load(package / ".cursor-plugin" / "plugin.json")
+    for name in ("skills", "agents", "commands"):
+        assert (package / manifest[name]).is_dir()
+    assert load(kit / ".cursor-plugin" / "marketplace.json")["plugins"][0]["source"] == "plugins/kirak-cursor"
+
+
 def test_icons_are_optional_and_copied(kit):
     build.build(kit, kit)
     ag = kit / "plugins" / "kirak-antigravity"
@@ -170,10 +185,12 @@ def test_all_tool_outputs(kit):
         "mcpServers": {"kirak-dev": {"command": "./mcp/kirak-mcp"}}}
     codex = load(pkg / "codex-hooks.json")["hooks"]
     assert "commandWindows" in codex["PostToolUse"][0]["hooks"][0]
-    cursor = load(pkg / ".cursor-plugin" / "plugin.json")
-    assert cursor["hooks"] == "./cursor-hooks.json" and cursor["rules"] == "./rules/"
-    assert load(pkg / "cursor-hooks.json")["version"] == 1
-    mdc = (pkg / "rules" / "kirak.mdc").read_text(encoding="utf-8")
+    cursor_pkg = kit / "plugins" / "kirak-cursor"
+    cursor = load(cursor_pkg / ".cursor-plugin" / "plugin.json")
+    assert cursor["hooks"] == "./hooks/hooks.json" and cursor["rules"] == "./rules/"
+    assert cursor["mcpServers"] == "./mcp.json" and "commands" not in cursor  # this kit has none
+    assert load(cursor_pkg / "hooks" / "hooks.json")["version"] == 1
+    mdc = (cursor_pkg / "rules" / "kirak.mdc").read_text(encoding="utf-8")
     assert mdc.startswith("---\ndescription:") and "alwaysApply: false" in mdc and "Kirak 1.2.3" in mdc
     assert (pkg / "com.github.copilot" / "hooks" / "hooks.json").is_file()
     assert "applyTo:" in (pkg / "com.github.copilot" / "rules" / "kirak.instructions.md").read_text(encoding="utf-8")

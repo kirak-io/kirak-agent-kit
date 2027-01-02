@@ -13,6 +13,7 @@ import pytest
 REPO = Path(__file__).resolve().parent.parent
 PACKAGE = REPO / "plugins" / "kirak"
 ANTIGRAVITY = REPO / "plugins" / "kirak-antigravity"
+CURSOR = REPO / "plugins" / "kirak-cursor"
 DEPLOY = {"tool_input": {"command": "kirak deploy --message caf\u00e9"}}
 
 needs_sh = pytest.mark.skipif(shutil.which("sh") is None, reason="no sh")
@@ -32,7 +33,8 @@ def with_root(text: str) -> str:
 
 
 def run(command: list, cwd: Path, event: dict, **env: str) -> subprocess.CompletedProcess:
-    project_vars = ("CLAUDE_PROJECT_DIR", "CURSOR_PROJECT_DIR", "COPILOT_SESSION_CWD")
+    project_vars = ("CLAUDE_PROJECT_DIR", "CURSOR_PROJECT_DIR", "COPILOT_SESSION_CWD",
+                    "WORKSPACE_FOLDER_PATHS")
     clean = {k: v for k, v in os.environ.items() if k not in project_vars}
     return subprocess.run(command, cwd=cwd, input=json.dumps(event, ensure_ascii=False).encode("utf-8"),
                           capture_output=True, timeout=60, env={**clean, **env})
@@ -152,7 +154,58 @@ def test_powershell_launcher_on_any_code_page(project, code_page):
     line = f'chcp {code_page} >nul & powershell -NoProfile -ExecutionPolicy Bypass -File "{script}" codex pre-bash'
     proc = subprocess.run(line, shell=True, cwd=project, capture_output=True, timeout=60,
                           input=json.dumps(DEPLOY, ensure_ascii=False).encode("utf-8"))
-    assert permission(proc) == "ask"
+    assert permission(proc) == "deny"
+
+
+# ----- Grok Build: one command line for sh and PowerShell ------------------------------------------
+
+
+def cursor_hook(tmp_path: Path, line: str, event: dict, **env: str) -> subprocess.CompletedProcess:
+    """Runs the line as Grok Build does: on Windows in PowerShell, with the event piped into a block."""
+    if os.name != "nt":
+        return run(["sh", "-c", line], CURSOR, event, **env)
+    payload = tmp_path / "payload.json"
+    payload.write_text(json.dumps(event, ensure_ascii=False), encoding="utf-8")
+    return run(powershell("$OutputEncoding = [System.Text.UTF8Encoding]::new($false); "
+                          f"Get-Content -LiteralPath '{payload}' -Raw -Encoding UTF8 | & {{ {line} }}"), CURSOR, {}, **env)
+
+
+def cursor_line(name: str, hooks_file: str = "hooks/hooks.json") -> str:
+    line = load(CURSOR / hooks_file)["hooks"][name][0]["command"]
+    return line.replace("${CURSOR_PLUGIN_ROOT}", str(CURSOR))
+
+
+def test_cursor_hooks(project, tmp_path):
+    env = {"CURSOR_PROJECT_DIR": str(project)}
+    if os.name == "nt":
+        env["PATH"] = without_sh()
+    guard = cursor_line("beforeShellExecution")
+    assert json.loads(cursor_hook(tmp_path, guard, {"command": "kirak deploy"}, **env).stdout)["permission"] == "deny"
+    assert cursor_hook(tmp_path, guard, {"command": "kirak info"}, **env).stdout.strip() == b""
+    (project / "caf\u00e9.py").write_text("import psycopg2\n", encoding="utf-8")
+    event = {"tool_name": "Write", "tool_input": {"file_path": str(project / "caf\u00e9.py")}}
+    reply = json.loads(cursor_hook(tmp_path, cursor_line("postToolUse"), event, **env).stdout)
+    assert "caf\u00e9.py" in reply["additional_context"] and "psycopg2" in reply["additional_context"]
+    outside = cursor_hook(tmp_path, guard, {"command": "kirak deploy"}, **{**env, "CURSOR_PROJECT_DIR": str(tmp_path)})
+    assert (outside.returncode, outside.stdout.strip(), outside.stderr) == (0, b"", b"")
+
+
+def test_cursor_user_hooks_are_the_same_hooks():
+    for name in load(CURSOR / "hooks" / "hooks.json")["hooks"]:
+        local = cursor_line(name, "user-hooks.json").replace("$HOME/.cursor/plugins/local/kirak", str(CURSOR))
+        assert local == cursor_line(name)
+
+
+def test_cursor_mcp_server_finds_the_open_folder(project, tmp_path):
+    server = load(CURSOR / "mcp.json")["mcpServers"]["kirak-dev"]
+    assert server["command"] == "${COMSPEC:-sh}"
+    args = [arg.replace("${CURSOR_PLUGIN_ROOT}", str(CURSOR)) for arg in server["args"]]
+    command = [os.environ.get("COMSPEC", "sh"), *args]
+    assert b"not in a Kirak project" in run(command, tmp_path, {}).stderr
+    (project / "kirak").mkdir(exist_ok=True)
+    (project / "kirak" / "__main__.py").write_text("import sys; print(sys.argv[1:])", encoding="utf-8")
+    inside = run(command, tmp_path, {}, WORKSPACE_FOLDER_PATHS=f"{project},{tmp_path}")
+    assert b"'dev', 'mcp', '--read-only'" in inside.stdout
 
 
 # ----- the Claude Code MCP server ------------------------------------------------------------------

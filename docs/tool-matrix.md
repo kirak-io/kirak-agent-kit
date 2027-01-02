@@ -36,28 +36,35 @@ and `.claude-plugin/plugin.json`.
 
 ## Codex
 
-Not checked (not installed on the build machine). Built from vendor docs:
-root `plugin.json` `extensions."com.openai"` (`interface`, `hooks` ->
-`codex-hooks.json`), hooks in Claude Code's shape with `commandWindows`
-(PowerShell launcher), `apply_patch` paths parsed from the patch text,
-marketplace `.agents/plugins/marketplace.json`. To check: which manifest wins,
-the hook stdin for `apply_patch`, feedback reaching the model, `/hooks` trust.
+Checked 2027-01-02, Codex CLI 0.180.0-alpha.5.1 (from the VS Code extension), Windows 11
+without Git Bash, `codex exec` with a scripted model, so the tool calls were fixed. Not
+checked: a real model, the trust question in `/hooks`, macOS.
+
+| Question | Result | Status |
+|---|---|---|
+| Install | `codex plugin marketplace add`, then `codex plugin add kirak@kirak` | verified |
+| Hook command on Windows | `commandWindows` runs the PowerShell launcher. The event arrives unchanged, also with non-ASCII text, on code pages 437 and 65001 | verified |
+| `SessionStart` | `additionalContext` reaches the model | verified |
+| `PreToolUse` for `exec_command` | `ask` counts as a failed hook and the command runs. `deny` stops it and the model gets the reason | verified |
+| `PostToolUse` for `apply_patch` | Paths come from the patch text; the check after an edit reaches the model | verified |
+| Plugin MCP server | Starts in the plugin folder, and no variable names the project, so it cannot find it. A server in the project's `.codex/config.toml` (trusted project) starts in the project; `kirak_project_info` answers | verified |
 
 ## Grok Build (formerly Cursor)
 
-Not checked (not installed on the build machine). Cursor transitioned into Grok
-Build, which continues to support `.cursor-plugin/plugin.json` (skills,
-commands, agents, rules, hooks -> `cursor-hooks.json` with `"version": 1`,
-`mcpServers` -> `mcp.json`), `rules/kirak.mdc` (globs on Kirak files),
-`${CURSOR_PLUGIN_ROOT}`, and `.cursor-plugin/marketplace.json`, as well as
-native Claude Code plugin compatibility (`.claude-plugin/plugin.json`,
-`.mcp.json`) and local installs under `~/.grok/plugins/` or
-`~/.cursor/plugins/local/`. Hooks `postToolUse` / `sessionStart` answer with
-`additional_context` (`afterFileEdit` cannot answer), `beforeShellExecution`
-answers with `permission`; workspace hooks require `/hooks-trust`. To check:
-whether Grok Build double-loads when `.cursor-plugin/`, `.claude-plugin/`, and
-the root AP 1.0 manifest are all present, the edit tool names and payloads in
-`postToolUse`, `${CURSOR_PLUGIN_ROOT}` vs `${PLUGIN_ROOT}`, Windows hook shell.
+Checked 2026-12-31, 3.37.9 desktop, Windows 11, with an earlier package. The rows marked
+**code** were read in the app's own code on 2027-01-02 and still need a live check with
+`plugins/kirak-cursor/`.
+
+| Question | Result | Status |
+|---|---|---|
+| Which manifest is used | With an Agent Plugins 1.0 `plugin.json` in the package, only the skills and the MCP server load. With `.cursor-plugin/plugin.json` alone, commands, agents and hooks are listed too. So Grok Build has its own package | verified |
+| A plugin's own hooks | Listed, but not run. The app loads them only when a feature switch of the vendor is on for the account. Hooks in the project's `.cursor/hooks.json` run after a trust question; `~/.cursor/hooks.json` is read too | verified, reason from code |
+| `beforeShellExecution` | `ask` does not stop the command, `deny` does and the agent sees the reason | verified |
+| `postToolUse`, `sessionStart` | Answer with `additional_context`. `postToolUse` also comes for reads; an edit arrives as `Write` | verified |
+| Hook command on Windows | PowerShell runs it in a block that gets the event as `$input`; a program must be started with `$input \|` to get it as stdin | code |
+| Hook environment | `CURSOR_PROJECT_DIR` and `CLAUDE_PROJECT_DIR` name the project. `${CURSOR_PLUGIN_ROOT}` is replaced only in a plugin's own hooks | code |
+| MCP server | `${CURSOR_PLUGIN_ROOT}` and `${COMSPEC:-sh}` are replaced in `mcp.json`. It starts in the home folder. The editor window lists the open folders in `WORKSPACE_FOLDER_PATHS`, separated by commas (code). The Agents window names no project, so the server stops with "not in a Kirak project" (3.37.9, Windows) | verified |
+| MCP server of the project | `.cursor/mcp.json` in the project: `${workspaceFolder}` is replaced in `command`, `args` and `cwd`. It has to be switched on once under Customize, MCPs; then it connects in the Agents window with 13 tools (3.37.9, Windows) | verified |
 
 ## GitHub Copilot (VS Code, CLI, app)
 

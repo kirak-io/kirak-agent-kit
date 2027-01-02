@@ -9,14 +9,13 @@ Output (committed; marketplaces install from git):
     plugins/kirak/                          universal package
       plugin.json                           Agent Plugins 1.0 core + extensions.com.openai (Codex)
       .claude-plugin/                       Claude Code manifest and icon
-      .cursor-plugin/plugin.json            Cursor manifest
       skills/<name>/                        skills with shared snippets inserted
       commands/  agents/                    commands and the reviewer subagent
-      rules/kirak.mdc                       Cursor rule
       hooks/                                hook scripts + hooks.json (Claude Code)
-      codex-hooks.json  cursor-hooks.json   Codex and Cursor hooks
+      codex-hooks.json                      Codex hooks
       com.github.copilot/                   Copilot hooks, instructions and agents
     plugins/kirak-antigravity/              Antigravity package (own format)
+    plugins/kirak-cursor/                   Grok Build (formerly Cursor) package
     .claude-plugin/marketplace.json         Claude Code marketplace
     .agents/plugins/marketplace.json        Codex marketplace
     .cursor-plugin/marketplace.json         Cursor marketplace
@@ -66,6 +65,7 @@ MCP_COMMAND = "kirak-mcp"
 COPIED_DIRS = ("commands", "agents")
 RULE_SOURCE = "rules/kirak.md"
 ANTIGRAVITY_SUFFIX = "-antigravity"
+CURSOR_SUFFIX = "-cursor"
 # Claude Code tool name -> Antigravity's. It has no search or list tool, so the shell does that.
 ANTIGRAVITY_TOOLS = {"Read": "read_file", "Glob": "run_command", "Grep": "run_command",
                      "Bash": "run_command", "PowerShell": "run_command"}
@@ -109,6 +109,8 @@ ROOT_VARS = {
     "copilot": "${PLUGIN_ROOT}",
     "cursor": "${CURSOR_PLUGIN_ROOT}",
 }
+# Where the README puts the Grok Build package. sh and PowerShell both expand $HOME.
+CURSOR_LOCAL_ROOT = "$HOME/.cursor/plugins/local/kirak"
 # Files that sit under the package's rules/ and apply when Kirak files are in play.
 RULE_GLOBS = [
     "kirak.json",
@@ -241,8 +243,19 @@ def claude_style_hooks(tool: str) -> dict:
     return {"hooks": hooks}
 
 
-def cursor_hooks() -> dict:
-    return {"version": 1, "hooks": {event: [{"command": hook_command("cursor", name)}]
+def cursor_hook_command(plugin_root: str, event: str) -> str:
+    """One line for sh and PowerShell, as in any_shell_hook_command.
+
+    On Windows, Grok Build runs the line in PowerShell inside a block that gets the event as
+    $input. Only a program started from there gets it as its stdin.
+    """
+    script = f"{plugin_root}/hooks/kirak-hook"
+    return (f'echo `# <#` >/dev/null; exec sh "{script}.sh" cursor {event} #> | Out-Null; '
+            f'$input | powershell -NoProfile -ExecutionPolicy Bypass -File "{script}.ps1" cursor {event}')
+
+
+def cursor_hooks(plugin_root: str) -> dict:
+    return {"version": 1, "hooks": {event: [{"command": cursor_hook_command(plugin_root, name)}]
                                     for event, _, name in HOOK_EVENTS["cursor"]}}
 
 
@@ -297,22 +310,21 @@ def portable_mcp_config() -> dict:
             "mcpServers": {"kirak-dev": {"type": "stdio", "command": f"./mcp/{MCP_COMMAND}"}}}
 
 
-def claude_mcp_config() -> dict:
+def shell_mcp_config(tool: str) -> dict:
     """COMSPEC is set only on Windows, so cmd starts kirak-mcp.cmd there and sh kirak-mcp.sh elsewhere.
 
     cmd ignores everything before /c. sh gets the same path as $1 and turns it into its own form.
     """
     script = "exec sh \"$(printf %s \"$1\" | tr '\\\\' /).sh\""
-    path = ROOT_VARS["claude"] + "\\mcp\\kirak-mcp"
+    path = ROOT_VARS[tool] + "\\mcp\\kirak-mcp"
     return {"mcpServers": {"kirak-dev": {"command": "${COMSPEC:-sh}", "args": ["-c", script, "/c", path]}}}
 
 
-def build_mcp(root: Path, out: Path) -> bool:
+def build_mcp(root: Path, out: Path) -> None:
     if not copy_mcp_scripts(root, out):
-        return False
-    write_json(out / ".mcp.json", claude_mcp_config())
+        return
+    write_json(out / ".mcp.json", shell_mcp_config("claude"))
     write_json(out / "mcp.json", portable_mcp_config())
-    return True
 
 
 def build_hooks(root: Path, out: Path) -> None:
@@ -320,7 +332,6 @@ def build_hooks(root: Path, out: Path) -> None:
         return
     write_json(out / "hooks" / "hooks.json", claude_style_hooks("claude"))
     write_json(out / "codex-hooks.json", claude_style_hooks("codex"))
-    write_json(out / "cursor-hooks.json", cursor_hooks())
     write_json(out / COPILOT_DIR / "hooks" / "hooks.json", claude_style_hooks("copilot"))
 
 
@@ -334,13 +345,19 @@ def rule_body(root: Path, values: dict[str, str]) -> str | None:
     return render_skill_text(read_text(path), shared_snippets(root), values, RULE_SOURCE)
 
 
-def build_rules(root: Path, out: Path, values: dict[str, str]) -> None:
+def build_cursor_rule(root: Path, out: Path, values: dict[str, str]) -> None:
     body = rule_body(root, values)
     if body is None:
         return
     description = "Kirak project rules: run the project's kirak, Kirak first, validate after edits."
     write_text(out / "rules" / "kirak.mdc",
                f"---\ndescription: {description}\nglobs: {','.join(RULE_GLOBS)}\nalwaysApply: false\n---\n\n{body}")
+
+
+def build_rules(root: Path, out: Path, values: dict[str, str]) -> None:
+    body = rule_body(root, values)
+    if body is None:
+        return
     write_text(out / COPILOT_DIR / "rules" / "kirak.instructions.md",
                f"---\napplyTo: \"{','.join(RULE_GLOBS)}\"\n---\n\n{body}")
 
@@ -367,7 +384,7 @@ def vendor_json(root: Path, tool: str, name: str) -> dict:
     return json.loads(read_text(path)) if path.is_file() else {}
 
 
-def build_manifests(root: Path, out: Path, plugin: dict, has_hooks: bool, has_mcp: bool = False) -> None:
+def build_manifests(root: Path, out: Path, plugin: dict, has_hooks: bool) -> None:
     fields = manifest_fields(plugin)
     extensions = {}
     codex = vendor_json(root, "codex", "extension.json")
@@ -381,14 +398,31 @@ def build_manifests(root: Path, out: Path, plugin: dict, has_hooks: bool, has_mc
     write_json(out / MANIFEST, root_manifest)
     write_json(out / CLAUDE_DIR / MANIFEST, {**fields, **vendor_json(root, "claude", MANIFEST)})
     copy_vendor_file(root, "claude", ICON, out / CLAUDE_DIR / ICON)
-    cursor = {**fields, "skills": "./skills/", "commands": "./commands/", "agents": "./agents/"}
-    if (out / "rules").is_dir():
-        cursor["rules"] = "./rules/"
-    if has_hooks:
-        cursor["hooks"] = "./cursor-hooks.json"
-    if has_mcp:
-        cursor["mcpServers"] = "./mcp.json"
-    write_json(out / CURSOR_DIR / MANIFEST, {**cursor, **vendor_json(root, "cursor", MANIFEST)})
+
+
+def build_cursor(root: Path, dest_root: Path, plugin: dict, values: dict[str, str]) -> None:
+    """A package of its own: next to an Agent Plugins 1.0 plugin.json, Grok Build loads only
+    the skills and the MCP server."""
+    out = dest_root / PLUGINS_DIR / f"{plugin['name']}{CURSOR_SUFFIX}"
+    if out.exists():
+        shutil.rmtree(out)
+    out.mkdir(parents=True)
+    build_skills(root, out, values)
+    copy_dirs(root, out, values)
+    build_cursor_rule(root, out, values)
+    manifest = {**manifest_fields(plugin), "skills": "./skills/"}
+    for name in (*COPIED_DIRS, "rules"):
+        if (out / name).is_dir():
+            manifest[name] = f"./{name}/"
+    if copy_hook_scripts(root, out):
+        manifest["hooks"] = "./hooks/hooks.json"
+        write_json(out / "hooks" / "hooks.json", cursor_hooks(ROOT_VARS["cursor"]))
+        # For accounts where Grok Build does not run a plugin's hooks: the user copies this file.
+        write_json(out / "user-hooks.json", cursor_hooks(CURSOR_LOCAL_ROOT))
+    if copy_mcp_scripts(root, out):
+        manifest["mcpServers"] = "./mcp.json"
+        write_json(out / "mcp.json", shell_mcp_config("cursor"))
+    write_json(out / CURSOR_DIR / MANIFEST, {**manifest, **vendor_json(root, "cursor", MANIFEST)})
 
 
 def antigravity_agent(text: str, where: str) -> str:
@@ -464,7 +498,7 @@ def build_marketplaces(dest_root: Path, kit: dict) -> None:
         "name": market["name"], "owner": owner, "description": market["description"], "plugins": [entry]})
     write_json(dest_root / MARKETPLACE_FILES["cursor"], {
         "name": market["name"], "owner": owner, "metadata": {"description": market["description"]},
-        "plugins": [{"name": name, "source": f"{PLUGINS_DIR}/{name}", "description": plugin["description"]}]})
+        "plugins": [{"name": name, "source": f"{PLUGINS_DIR}/{name}{CURSOR_SUFFIX}", "description": plugin["description"]}]})
     write_json(dest_root / MARKETPLACE_FILES["codex"], {
         "name": market["name"], "interface": {"displayName": "Kirak"},
         "plugins": [{"name": name, "source": {"source": "local", "path": source},
@@ -486,8 +520,9 @@ def build(root: Path, dest_root: Path) -> None:
     build_copilot_agents(out)
     build_rules(root, out, values)
     build_hooks(root, out)
-    has_mcp = build_mcp(root, out)
-    build_manifests(root, out, plugin, (out / "hooks").is_dir(), has_mcp)
+    build_mcp(root, out)
+    build_manifests(root, out, plugin, (out / "hooks").is_dir())
+    build_cursor(root, dest_root, plugin, values)
     build_antigravity(root, dest_root, plugin, values)
     build_marketplaces(dest_root, kit)
 
