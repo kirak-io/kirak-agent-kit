@@ -185,6 +185,11 @@ Add them to the app `create_kirak_app` returns, in their own module. Keep them
 thin: resolve the caller, call the facade or a module, return Kirak's response
 envelope shape. Never duplicate what a CRUD endpoint already does.
 
+If a route takes over the path of an endpoint Kirak generates, clients already
+call it: keep its request body and its response exactly. Before writing the
+route, look both up in the app's `GET /openapi.json`; do not guess the body from
+the field names in the request. A `before_*` hook keeps both by itself.
+
 ## Settings for custom code
 
 App settings (timeouts, feature flags, external URLs) go in `kirak.json` under
@@ -197,6 +202,8 @@ never log them.
 - `kirak validate --strict --code --json` reports no errors.
 - The app starts; the behavior works through the API (a test with the
   project's test client, or a request against the running app).
+- A route that took over a generated path still accepts the body that
+  endpoint took before, and answers in the same shape.
 - No new code opens a database connection, runs raw SQL, imports a
   vendor SDK outside a provider class, or reads a non-secret setting from the
   environment.
