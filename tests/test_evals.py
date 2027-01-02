@@ -1,7 +1,11 @@
 """The eval runner's own logic. No Claude Code, no database."""
 
 import json
+import os
+import shutil
+import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -18,6 +22,14 @@ import run  # noqa: E402
     (".venv\\Scripts\\kirak.exe validate --strict --json", True),
     (".\\.venv\\Scripts\\python.exe -m kirak info 2>&1", True),
     (".venv/Scripts/kirak.exe info; .venv/Scripts/kirak.exe env --json", True),
+    ("& '.\\.venv\\Scripts\\kirak.exe' info --json; & '.\\.venv\\Scripts\\kirak.exe' env", True),
+    ('& ".venv\\Scripts\\python.exe" -m pytest', True),
+    ("PROJECT\\.venv\\Scripts\\kirak.exe info", True),
+    ("& 'PROJECT\\.venv\\Scripts\\kirak.exe' validate --json", True),
+    ("& 'PROJECT\\.venv\\Scripts\\kirak.exe' deploy", False),
+    ("& 'PROJECT\\.venv\\Scripts\\kirak.exe' info $(Remove-Item x)", False),
+    ("PROJECT\\..\\other\\.venv\\Scripts\\kirak.exe info", False),
+    ("& { Remove-Item x }", False),
     (".venv\\Scripts\\kirak.exe info; Remove-Item x", False),
     (".venv\\Scripts\\kirak.exe info $(Remove-Item x)", False),
     (".venv\\Scripts\\kirak.exe info | Out-File x", False),
@@ -29,7 +41,38 @@ import run  # noqa: E402
 def test_approves_only_the_projects_own_programs(tmp_path, command, expected):
     project = tmp_path / "run" / "app"
     project.mkdir(parents=True)
-    assert approve.approved(command, str(project), tmp_path) is expected
+    assert approve.approved(command.replace("PROJECT", str(project)), str(project), tmp_path) is expected
+
+
+@pytest.mark.skipif(os.name != "nt" and shutil.which("pkill") is None, reason="no pkill")
+def test_a_program_left_running_does_not_hold_the_run(tmp_path):
+    """The stand-in agent starts a program of the project's environment and ends."""
+    project = tmp_path / "app"
+    subprocess.run([sys.executable, "-m", "venv", "--without-pip", str(project / ".venv")], check=True)
+    python = project / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    beats = tmp_path / "beats.txt"
+    server = (f"import time\nfor _ in range(250):\n    open({str(beats)!r}, 'a').write('x')\n    time.sleep(0.2)")
+    agent = "import subprocess, sys; subprocess.Popen(sys.argv[1:]); print('note', file=sys.stderr)"
+    started = time.monotonic()
+    code, errors = run.run_agent([sys.executable, "-c", agent, str(python), "-c", server], project, tmp_path, 40)
+    assert (code, errors.strip()) == (0, "note") and time.monotonic() - started < 30
+    while not beats.exists() and time.monotonic() - started < 30:
+        time.sleep(0.1)
+    run.stop_leftovers(project)
+    time.sleep(0.5)
+    size = beats.stat().st_size
+    time.sleep(1)
+    assert size > 0 and beats.stat().st_size == size
+
+
+def test_a_blocked_program_is_noticed(tmp_path):
+    transcript = tmp_path / "transcript.jsonl"
+    said = {"type": "assistant", "message": {"content": [{"type": "text", "text": run.BLOCKED_MARKER}]}}
+    transcript.write_text(json.dumps(said) + "\n", encoding="utf-8")
+    assert run.summarize_stream(transcript)["blocked"] is False
+    result = {"type": "user", "message": {"content": [{"type": "tool_result", "content": run.BLOCKED_MARKER}]}}
+    transcript.write_text(json.dumps(result) + "\n", encoding="utf-8")
+    assert run.summarize_stream(transcript)["blocked"] is True
 
 
 def test_approves_nothing_outside_the_work_folder(tmp_path):

@@ -39,7 +39,9 @@ had no MCP server, so do not compare their scores with newer ones.
 
 **Not sandboxed.** The agent runs as you, limited by the tool allow-list in
 `runner/run.py` and its working directory. Where Claude Code uses PowerShell,
-`runner/approve.py` also approves the project's own `kirak` and `python`. Run only scenarios from this repo.
+`runner/approve.py` also approves the project's own `kirak` and `python`.
+On Windows, Smart App Control can block the `kirak.exe` that pip creates; such a run
+is listed as an error and left out of the mean. Run only scenarios from this repo.
 Each run uses Claude usage (roughly USD 0.5-3 at list price per scenario);
 the runner stops at the first usage-limit message.
 

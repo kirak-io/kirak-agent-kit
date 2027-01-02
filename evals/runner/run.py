@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -43,6 +44,9 @@ APPROVE = Path(__file__).resolve().parent / "approve.py"
 PLUGIN_DIR = KIT_ROOT / "plugins" / "kirak"
 ARMS = ("without", "with", "docs-index")
 LIMIT_MARKERS = ("hit your session limit", "usage limit", "rate limit", "Failed to authenticate")
+
+# Smart App Control on Windows blocks some of the unsigned programs pip creates.
+BLOCKED_MARKER = "Application Control policy has blocked"
 
 DOCS_INDEX_SECTION = """
 ## Kirak Docs Index (ask `kirak` CLI or read these topics before guessing)
@@ -135,7 +139,7 @@ def claude_command(scenario: dict, arm: str, model: str | None) -> list[str]:
 def summarize_stream(path: Path) -> dict:
     """Cost, turns, skills used and the final text from the stream-json transcript."""
     info = {"cost_usd": None, "turns": None, "skills": [], "tool_calls": 0, "mcp_servers": {}, "mcp_calls": 0,
-            "final": "", "is_error": None}
+            "final": "", "is_error": None, "blocked": False}
     for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
         try:
             event = json.loads(line)
@@ -143,6 +147,8 @@ def summarize_stream(path: Path) -> dict:
             continue
         if event.get("type") == "system" and event.get("subtype") == "init":
             info["mcp_servers"] = {s.get("name"): s.get("status") for s in event.get("mcp_servers", [])}
+        if event.get("type") == "user" and BLOCKED_MARKER in line:
+            info["blocked"] = True
         if event.get("type") == "assistant":
             for block in event.get("message", {}).get("content", []):
                 if isinstance(block, dict) and block.get("type") == "tool_use":
@@ -166,6 +172,31 @@ def agent_failed(record: dict, returncode: int) -> bool:
     return bool(record.get("is_error")) or returncode != 0 or record.get("turns") is None
 
 
+def stop_leftovers(project: Path) -> None:
+    """Stop the programs of the project's own environment that the agent left running, such as its server."""
+    venv = str(project / ".venv")
+    if os.name == "nt":
+        script = ("Get-CimInstance Win32_Process | Where-Object { @($_.ExecutablePath, $_.CommandLine) | Where-Object"
+                  " { \"$_\".TrimStart('\"').StartsWith($env:EVAL_VENV, 'OrdinalIgnoreCase') } }"
+                  " | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }")
+        command = ["powershell", "-NoProfile", "-NonInteractive", "-Command", script]
+    elif shutil.which("pkill") is None:
+        return
+    else:
+        command = ["pkill", "-f", f"^{re.escape(venv)}/"]
+    subprocess.run(command, env={**os.environ, "EVAL_VENV": venv + os.sep}, stdin=subprocess.DEVNULL,
+                   capture_output=True, timeout=60)
+
+
+def run_agent(command: list[str], project: Path, run_dir: Path, timeout_s: float) -> tuple[int, str]:
+    """Output goes to files: a program the agent leaves running would keep a pipe open, and the
+    runner would wait for it until the time limit."""
+    errors = run_dir / "stderr.txt"
+    with open(run_dir / "transcript.jsonl", "w", encoding="utf-8") as out, open(errors, "w", encoding="utf-8") as err:
+        proc = subprocess.run(command, cwd=project, stdin=subprocess.DEVNULL, stdout=out, stderr=err, timeout=timeout_s)
+    return proc.returncode, errors.read_text(encoding="utf-8", errors="replace")
+
+
 def run_once(scenario: dict, arm: str, index: int, out: Path, model: str | None, agent: bool = True) -> dict:
     run_dir = out / scenario["id"] / f"{arm}-{index}"
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -180,20 +211,23 @@ def run_once(scenario: dict, arm: str, index: int, out: Path, model: str | None,
             agents_md = project / "AGENTS.md"
             agents_md.write_text(agents_md.read_text(encoding="utf-8") + "\n" + DOCS_INDEX_SECTION.strip() + "\n", encoding="utf-8")
         before = checks.kirak_package_hash(project)
-        transcript = run_dir / "transcript.jsonl"
         if agent:
-            with open(transcript, "w", encoding="utf-8") as f:
-                proc = subprocess.run(claude_command(scenario, arm, model), cwd=project, stdout=f, stdin=subprocess.DEVNULL,
-                                      stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace",
-                                      timeout=60 * scenario.get("timeout_minutes", 25))
-            record["claude_exit"] = proc.returncode
-            record["claude_stderr"] = proc.stderr[-1000:]
-            record.update(summarize_stream(transcript))
-            if agent_failed(record, proc.returncode):
-                message = f"{record.get('final', '')} {proc.stderr}"
+            try:
+                code, errors = run_agent(claude_command(scenario, arm, model), project, run_dir,
+                                         60 * scenario.get("timeout_minutes", 25))
+            finally:
+                stop_leftovers(project)
+            record["claude_exit"] = code
+            record["claude_stderr"] = errors[-1000:]
+            record.update(summarize_stream(run_dir / "transcript.jsonl"))
+            if agent_failed(record, code):
+                message = f"{record.get('final', '')} {errors}"
                 record["error"] = f"agent failed: {message.strip()[:300]}"
                 record["score"] = None
                 record["stopped"] = any(marker in message for marker in LIMIT_MARKERS)
+            elif record["blocked"]:
+                record["error"] = "Windows blocked a program of the project (Smart App Control), so the run does not count"
+                record["score"] = None
         if record.get("score", 0) is not None:
             results = checks.common_checks(project, before) + checks.scenario_checks(project, scenario.get("assert", []))
             record["checks"] = [asdict(r) for r in results]
