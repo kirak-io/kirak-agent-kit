@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2027-01-02
+
+Mostly for Grok Build and Codex. Needs Kirak 1.1.0 or later, as before.
+
+If you copied the kit into Grok Build, replace `~/.cursor/plugins/local/kirak/` with the
+new folder `plugins/kirak-cursor/`.
+
 ### Changed
 - `kirak-project-setup` and the README recommend the plugin's own option for running
   read-only `kirak` commands without a prompt in Claude Code. On Windows without Git
