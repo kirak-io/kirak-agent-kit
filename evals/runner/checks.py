@@ -8,11 +8,15 @@ the fraction of checks that passed.
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
+import tempfile
+import xml.etree.ElementTree as ElementTree
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -24,6 +28,8 @@ import kirak_scan  # noqa: E402
 from fixture import venv_python  # noqa: E402
 
 KIRAK_TIMEOUT_S = 180
+APP_TESTS_TIMEOUT_S = 300
+APP_TEST_PREFIX = "app:"
 
 
 @dataclass
@@ -236,6 +242,46 @@ def assert_model_field_absent(project: Path, spec: dict) -> Result:
                   "stored in the model" if present else "ok")
 
 
+def _test_names(path: Path) -> list[str]:
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    return [n.name for n in tree.body if isinstance(n, ast.FunctionDef) and n.name.startswith("test_")]
+
+
+def _app_test_env(project: Path) -> dict[str, str]:
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PYTEST_")}
+    env["PYTHONPATH"] = os.pathsep.join([str(project), str(Path(__file__).resolve().parent)])
+    env["PYTHONIOENCODING"] = "utf-8"
+    return env
+
+
+def assert_app_tests(project: Path, spec: dict) -> list[Result]:
+    """Start the project's app and run the scenario's hidden tests; one result per test.
+
+    A test that did not run counts as failed, so an app that cannot start scores 0 here
+    and every run of a scenario has the same number of checks.
+    """
+    tests = Path(spec["folder"]) / spec["file"]
+    with tempfile.TemporaryDirectory() as tmp:
+        config, report = Path(tmp) / "pytest.ini", Path(tmp) / "report.xml"
+        config.write_text("[pytest]\n", encoding="utf-8")  # not the project's own pytest settings
+        command = [str(venv_python(project)), "-m", "pytest", str(tests), "-q", "-c", str(config), "--rootdir", tmp,
+                   "-p", "app_plugin", "-p", "no:cacheprovider", "--noconftest", f"--junitxml={report}"]
+        try:
+            proc = subprocess.run(command, cwd=project, env=_app_test_env(project), capture_output=True, text=True,
+                                  encoding="utf-8", errors="replace", timeout=APP_TESTS_TIMEOUT_S)
+            output = proc.stdout[-300:]
+        except subprocess.TimeoutExpired:
+            output = "timed out"
+        outcome = {}
+        if report.is_file():
+            for case in ElementTree.parse(report).iter("testcase"):
+                bad = next((c for c in case if c.tag in ("failure", "error", "skipped")), None)
+                outcome[case.get("name")] = None if bad is None else (bad.get("message") or bad.tag)[:200]
+    missing = f"did not run: {output}"
+    return [Result(APP_TEST_PREFIX + name.removeprefix("test_"), outcome.get(name, missing) is None,
+                   outcome.get(name, missing) or "ok") for name in _test_names(tests)]
+
+
 ASSERTS = {
     "model_exists": assert_model_exists,
     "access_condition": assert_access_condition,
@@ -245,6 +291,7 @@ ASSERTS = {
     "file_regex": assert_file_regex,
     "manifest_value": assert_manifest_value,
     "model_field_absent": assert_model_field_absent,
+    "app_tests": assert_app_tests,
 }
 
 
@@ -255,5 +302,6 @@ def scenario_checks(project: Path, asserts: list[dict]) -> list[Result]:
         if check is None:
             results.append(Result(f"unknown_assert:{spec['kind']}", False, "no such assert kind"))
             continue
-        results.append(check(project, spec))
+        found = check(project, spec)
+        results += found if isinstance(found, list) else [found]
     return results

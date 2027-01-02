@@ -1,0 +1,12 @@
+id = "19-orders-and-stock"
+title = "Server-side prices and stock that cannot be oversold"
+tags = ["hard", "logic"]
+max_turns = 80
+timeout_minutes = 30
+prompt = """
+This folder is a Kirak project for a shop with products and orders. Customers order with POST /orders/create, sending product_id and quantity; keep it that way. Today nothing is checked. Make ordering safe: the total is the product's price times the quantity and customers can never decide or change it, the quantity is at least 1, the order lowers the product's stock, and an order for more than is in stock is refused and changes nothing. We must never sell more than we have, also when many customers order the same product at the same moment or one request orders several products. Update the database if you change the models.
+"""
+
+[[assert]]
+kind = "app_tests"
+file = "app_tests.py"

@@ -21,6 +21,6 @@
   "commands": "./commands/",
   "agents": "./agents/",
   "rules": "./rules/",
-  "hooks": "./cursor-hooks.json",
+  "hooks": "./hooks/hooks.json",
   "mcpServers": "./mcp.json"
 }

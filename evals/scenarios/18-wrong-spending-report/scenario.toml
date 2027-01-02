@@ -1,0 +1,12 @@
+id = "18-wrong-spending-report"
+title = "Debug a report that is too low and another that leaks orders"
+tags = ["hard", "debugging"]
+max_turns = 60
+timeout_minutes = 25
+prompt = """
+This folder is a Kirak project for a shop. Customers complain about two reports in src/reports.py. GET /reports/spending shows some of them too little: what they spent is more than the total we return. And a customer told us that GET /reports/orders shows orders that are not theirs. Find the causes and fix them. Some customers have well over a thousand orders. Admins must still get every order from /reports/orders. Keep the paths and the shape of the answers, because our website uses them.
+"""
+
+[[assert]]
+kind = "app_tests"
+file = "app_tests.py"

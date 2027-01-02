@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "hooks": {
+    "postToolUse": [
+      {
+        "command": "echo `# <#` >/dev/null; exec sh \"$HOME/.cursor/plugins/local/kirak/hooks/kirak-hook.sh\" cursor post-edit #> | Out-Null; $input | powershell -NoProfile -ExecutionPolicy Bypass -File \"$HOME/.cursor/plugins/local/kirak/hooks/kirak-hook.ps1\" cursor post-edit"
+      }
+    ],
+    "sessionStart": [
+      {
+        "command": "echo `# <#` >/dev/null; exec sh \"$HOME/.cursor/plugins/local/kirak/hooks/kirak-hook.sh\" cursor session-start #> | Out-Null; $input | powershell -NoProfile -ExecutionPolicy Bypass -File \"$HOME/.cursor/plugins/local/kirak/hooks/kirak-hook.ps1\" cursor session-start"
+      }
+    ],
+    "beforeShellExecution": [
+      {
+        "command": "echo `# <#` >/dev/null; exec sh \"$HOME/.cursor/plugins/local/kirak/hooks/kirak-hook.sh\" cursor pre-bash #> | Out-Null; $input | powershell -NoProfile -ExecutionPolicy Bypass -File \"$HOME/.cursor/plugins/local/kirak/hooks/kirak-hook.ps1\" cursor pre-bash"
+      }
+    ]
+  }
+}

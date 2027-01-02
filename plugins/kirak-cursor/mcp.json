@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "kirak-dev": {
+      "command": "${COMSPEC:-sh}",
+      "args": [
+        "-c",
+        "exec sh \"$(printf %s \"$1\" | tr '\\\\' /).sh\"",
+        "/c",
+        "${CURSOR_PLUGIN_ROOT}\\mcp\\kirak-mcp"
+      ]
+    }
+  }
+}

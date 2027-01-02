@@ -22,7 +22,7 @@ if [ "$tool" = antigravity ] && [ -z "$KIRAK_HOOK_DIR" ]; then
     exit 0
 fi
 
-dir="${KIRAK_HOOK_DIR:-${CLAUDE_PROJECT_DIR:-${PWD}}}"
+dir="${KIRAK_HOOK_DIR:-${CLAUDE_PROJECT_DIR:-${CURSOR_PROJECT_DIR:-${PWD}}}}"
 root=""
 while [ -n "$dir" ]; do
     if [ -f "$dir/kirak.json" ]; then

@@ -1,0 +1,68 @@
+{
+  "$schema": "../.kirak/model.schema.json",
+  "table": "customers",
+  "soft_delete": true,
+  "indexes": [
+    {
+      "columns": [
+        "email"
+      ]
+    }
+  ],
+  "schema": {
+    "full_name": {
+      "type": "string",
+      "required": true,
+      "searchable": true
+    },
+    "email": {
+      "type": "string",
+      "required": true
+    },
+    "phone": {
+      "type": "string"
+    },
+    "country": {
+      "type": "string",
+      "required": true,
+      "max_length": 2
+    }
+  },
+  "access": {
+    "fetch": [
+      {
+        "role": "admin"
+      }
+    ],
+    "search": [
+      {
+        "role": "admin"
+      }
+    ],
+    "count": [
+      {
+        "role": "admin"
+      }
+    ],
+    "exists": [
+      {
+        "role": "admin"
+      }
+    ],
+    "create": [
+      {
+        "role": "admin"
+      }
+    ],
+    "update": [
+      {
+        "role": "admin"
+      }
+    ],
+    "delete": [
+      {
+        "role": "admin"
+      }
+    ]
+  }
+}

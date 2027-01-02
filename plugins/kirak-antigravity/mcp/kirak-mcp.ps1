@@ -4,9 +4,10 @@
 # Runs `kirak dev mcp --read-only --features facts,debug` with the project's own Python.
 
 $dir = $env:CLAUDE_PROJECT_DIR
-if (-not $dir) { $dir = $env:CURSOR_PROJECT_DIR }
 # Copilot starts the server in the plugin folder and names the project here.
 if (-not $dir) { $dir = $env:COPILOT_SESSION_CWD }
+# Grok Build starts it in the home folder and lists the open folders, separated by commas.
+if (-not $dir -and $env:WORKSPACE_FOLDER_PATHS) { $dir = $env:WORKSPACE_FOLDER_PATHS.Split(",")[0] }
 if (-not $dir) { $dir = (Get-Location).Path }
 
 $root = $null

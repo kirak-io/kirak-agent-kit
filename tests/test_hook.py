@@ -272,9 +272,18 @@ def test_command_from_each_tool():
 
 def test_cursor_replies(project):
     reply = kirak_hook.handle("cursor", "pre-bash", project, {"command": "kirak db reset --force"})
-    assert reply["permission"] == "ask" and "drops every table" in reply["agent_message"]
+    assert reply["permission"] == "deny"  # "ask" does not stop the command there
+    assert "drops every table" in reply["agent_message"] and "in a terminal" in reply["agent_message"]
     session = kirak_hook.handle("cursor", "session-start", project, {"session_id": "s"})
     assert "Kirak first" in session["additional_context"]
+
+
+def test_codex_denies_instead_of_asking(project):
+    event = {"tool_name": "Bash", "tool_input": {"command": "kirak db reset"}}
+    answer = kirak_hook.handle("codex", "pre-bash", project, event)["hookSpecificOutput"]
+    assert answer["permissionDecision"] == "deny" and "in a terminal" in answer["permissionDecisionReason"]
+    event["tool_input"]["command"] = "kirak info"
+    assert kirak_hook.handle("codex", "pre-bash", project, event) is None
 
 
 def test_copilot_reads_context_at_the_top_level():

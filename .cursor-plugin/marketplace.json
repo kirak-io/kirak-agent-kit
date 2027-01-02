@@ -9,7 +9,7 @@
   "plugins": [
     {
       "name": "kirak",
-      "source": "plugins/kirak",
+      "source": "plugins/kirak-cursor",
       "description": "Build Kirak backends the Kirak way: skills and hooks for designing models and access rules, choosing modules and providers, and checking every edit against the project's own Kirak."
     }
   ]

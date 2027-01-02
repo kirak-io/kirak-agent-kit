@@ -14,8 +14,8 @@ Cursor), GitHub Copilot and Google Antigravity -- to build
 [Kirak](https://kirak.io) backends the Kirak way.
 
 > Status: early release. Claude Code, GitHub Copilot and Antigravity are checked
-> hands-on; the other tools are a preview, built from vendor docs
-> (`docs/tool-matrix.md`).
+> hands-on. In Codex the hooks and the dev MCP server are checked. Grok Build is a
+> preview (`docs/tool-matrix.md`).
 
 ## What it does
 
@@ -46,8 +46,8 @@ project's own `kirak`, so the answers always match the installed version.
 | Tool | Install | Status |
 |---|---|---|
 | Claude Code | `/plugin marketplace add kirak-io/kirak-agent-kit`, then `/plugin install kirak@kirak` | checked |
-| Codex | `codex plugin marketplace add kirak-io/kirak-agent-kit`, install `kirak`, trust its hooks in `/hooks` | built from vendor docs |
-| Grok Build (formerly Cursor) | add this repository as a plugin source in `/plugin` or `/extensions` (`.cursor-plugin/` and Claude Code format both supported; Marketplace listing pending) | built from vendor docs |
+| Codex | `codex plugin marketplace add kirak-io/kirak-agent-kit`, install `kirak`, trust its hooks in `/hooks` | hooks checked |
+| Grok Build (formerly Cursor) | copy `plugins/kirak-cursor/` to `~/.cursor/plugins/local/kirak/` and restart; see [Grok Build hooks](#grok-build-hooks) | preview |
 | GitHub Copilot in VS Code | in the plugins screen choose "Manage Marketplaces", add `kirak-io/kirak-agent-kit`, then "Browse" and install `kirak` | checked |
 | GitHub Copilot CLI | `copilot plugin marketplace add kirak-io/kirak-agent-kit`, then `copilot plugin install kirak@kirak` | checked |
 | Google Antigravity | copy `plugins/kirak-antigravity/` to `.agents/plugins/kirak/` in your project, or to `~/.gemini/config/plugins/kirak/` for all projects (the dev MCP server needs the copy in the project) | checked |
@@ -57,6 +57,51 @@ Claude Code and GitHub Copilot download the kit with `git`, so install
 
 The dev MCP server is optional. It needs the extra `kirak[dev-mcp]` in your
 project's environment.
+
+Before a deploy or a command that can delete data, the guard asks you in Claude Code,
+GitHub Copilot and Antigravity. Codex and Grok Build cannot ask from a hook, so there
+the guard stops the command and you run it yourself in a terminal.
+
+### Codex: dev MCP server
+
+Codex does not tell a plugin's MCP server which project is open. To use the server,
+add it to the project in `.codex/config.toml`:
+
+```toml
+[mcp_servers.kirak-dev]
+command = ".venv/bin/python"  # Windows: '.venv\Scripts\python.exe'
+args = ["-m", "kirak", "dev", "mcp", "--read-only", "--features", "facts,debug"]
+```
+
+### Grok Build: dev MCP server
+
+In the Agents window, Grok Build does not tell a plugin's MCP server which project is
+open, so the plugin's `kirak-dev` shows "not in a Kirak project". Add the server to the
+project in `.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "kirak-dev": {
+      "command": "${workspaceFolder}/.venv/bin/python",
+      "args": ["-m", "kirak", "dev", "mcp", "--read-only", "--features", "facts,debug"],
+      "cwd": "${workspaceFolder}"
+    }
+  }
+}
+```
+
+On Windows the command is `${workspaceFolder}/.venv/Scripts/python.exe`. Then switch the
+server on under Customize, MCPs.
+
+### Grok Build hooks
+
+Grok Build does not run a plugin's hooks for every account. If nothing stops
+`kirak deploy --help`, copy `user-hooks.json` from the plugin to
+`~/.cursor/hooks.json` (or add its entries to the file you have). Remove them if the
+plugin's own hooks start to run, or each check runs twice.
+
+### Claude Code: read-only commands
 
 In Claude Code, `/config` has one option: run read-only `kirak` commands
 without a permission prompt (off by default). On Windows without Git Bash, use it

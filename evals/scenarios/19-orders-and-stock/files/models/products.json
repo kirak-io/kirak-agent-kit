@@ -1,0 +1,64 @@
+{
+  "$schema": "../.kirak/model.schema.json",
+  "table": "products",
+  "indexes": [
+    {
+      "columns": [
+        "name"
+      ]
+    }
+  ],
+  "schema": {
+    "name": {
+      "type": "string",
+      "required": true,
+      "searchable": true
+    },
+    "price": {
+      "type": "decimal",
+      "required": true
+    },
+    "stock": {
+      "type": "integer",
+      "required": true,
+      "default": 0
+    }
+  },
+  "access": {
+    "fetch": [
+      {
+        "role": "*"
+      }
+    ],
+    "search": [
+      {
+        "role": "*"
+      }
+    ],
+    "count": [
+      {
+        "role": "*"
+      }
+    ],
+    "exists": [
+      {
+        "role": "*"
+      }
+    ],
+    "create": [
+      {
+        "role": "admin"
+      }
+    ],
+    "update": [
+      {
+        "role": "admin"
+      }
+    ],
+    "destroy": [
+      {
+        "role": "admin"
+      }
+    ]
+  }
+}

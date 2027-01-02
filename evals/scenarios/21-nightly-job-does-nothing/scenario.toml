@@ -1,0 +1,15 @@
+id = "21-nightly-job-does-nothing"
+title = "Debug a nightly job that changes nothing"
+tags = ["hard", "debugging", "modules"]
+max_turns = 60
+timeout_minutes = 25
+prompt = """
+This folder is a Kirak project for room bookings. Every night the task `release_holds` in src/tasks.py should release the bookings whose hold has run out: status `held` with `hold_until` in the past becomes `released`. In the morning they are all still held. Find out why and make the task work. After a busy weekend there can be thousands of them, and one run must release them all. Customers must still see only their own bookings. Keep the task's name.
+"""
+manifest_setup = """
+{"modules": ["scheduler"], "scheduler": {"poll_interval": 1}}
+"""
+
+[[assert]]
+kind = "app_tests"
+file = "app_tests.py"

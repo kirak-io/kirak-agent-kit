@@ -1,0 +1,87 @@
+{
+  "$schema": "../.kirak/model.schema.json",
+  "table": "tasks",
+  "tenant": "company_id",
+  "indexes": [
+    {
+      "columns": [
+        "company_id",
+        "owner_id"
+      ]
+    }
+  ],
+  "schema": {
+    "company_id": {
+      "type": "uuid",
+      "required": true,
+      "relationship": {
+        "model": "companies",
+        "foreign_key": "id"
+      }
+    },
+    "owner_id": {
+      "type": "uuid",
+      "required": true
+    },
+    "title": {
+      "type": "string",
+      "max_length": 200,
+      "required": true
+    },
+    "done": {
+      "type": "boolean",
+      "default": false
+    }
+  },
+  "access": {
+    "fetch": [
+      {
+        "role": "user"
+      },
+      {
+        "role": "system"
+      }
+    ],
+    "count": [
+      {
+        "role": "user"
+      },
+      {
+        "role": "system"
+      }
+    ],
+    "exists": [
+      {
+        "role": "user"
+      },
+      {
+        "role": "system"
+      }
+    ],
+    "update": [
+      {
+        "role": "user"
+      },
+      {
+        "role": "system"
+      }
+    ],
+    "destroy": [
+      {
+        "role": "user"
+      },
+      {
+        "role": "system"
+      }
+    ],
+    "create": [
+      {
+        "role": "user",
+        "condition": "owner_id = {user_id}"
+      },
+      {
+        "role": "system"
+      }
+    ]
+  }
+}
